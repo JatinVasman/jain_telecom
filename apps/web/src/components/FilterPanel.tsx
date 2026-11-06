@@ -7,6 +7,9 @@ import type { BrandItem } from '../lib/brand-data';
 export interface FilterPanelProps {
   selectedCategory?: string;
   onCategoryChange?: (category: string) => void;
+  selectedSubcategory?: string;
+  onSubcategoryChange?: (subcategory: string) => void;
+  availableSubcategories?: string[];
   selectedBrands?: string[];
   onBrandToggle?: (brandId: string) => void;
   onClearBrands?: () => void;
@@ -20,11 +23,32 @@ export interface FilterPanelProps {
   sortBy?: string;
   onSortChange?: (sort: string) => void;
   onReset?: () => void;
+
+  // Category-specific filters
+  transactionFilter?: string; // 'all' | 'rent' | 'buy'
+  onTransactionChange?: (val: string) => void;
+
+  systemTypeFilter?: string; // 'all' | 'ip' | 'analog'
+  onSystemTypeChange?: (val: string) => void;
+
+  acTypeFilter?: string; // 'all' | 'split' | 'window' | 'inverter' | 'commercial'
+  onAcTypeChange?: (val: string) => void;
+  acTonnageFilter?: string; // 'all' | '1.0' | '1.5' | '2.0' | '3.0'
+  onAcTonnageChange?: (val: string) => void;
+
+  purificationFilter?: string; // 'all' | 'alkaline' | 'standard_ro'
+  onPurificationChange?: (val: string) => void;
+
+  rackHeightFilter?: string; // 'all' | 'floor' | 'wall' | 'accessories'
+  onRackHeightChange?: (val: string) => void;
 }
 
 export const FilterPanel: React.FC<FilterPanelProps> = ({
   selectedCategory = 'all',
   onCategoryChange,
+  selectedSubcategory = 'all',
+  onSubcategoryChange,
+  availableSubcategories = [],
   selectedBrands = [],
   onBrandToggle,
   onClearBrands,
@@ -38,6 +62,19 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
   sortBy = 'popular',
   onSortChange,
   onReset,
+
+  transactionFilter = 'all',
+  onTransactionChange,
+  systemTypeFilter = 'all',
+  onSystemTypeChange,
+  acTypeFilter = 'all',
+  onAcTypeChange,
+  acTonnageFilter = 'all',
+  onAcTonnageChange,
+  purificationFilter = 'all',
+  onPurificationChange,
+  rackHeightFilter = 'all',
+  onRackHeightChange,
 }) => {
   const [localMin, setLocalMin] = useState(minPrice);
   const [localMax, setLocalMax] = useState(maxPrice);
@@ -103,7 +140,7 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
           value={selectedCategory}
           onChange={(e) => onCategoryChange && onCategoryChange(e.target.value)}
         >
-          <option value="all">All Categories</option>
+          <option value="all">All Categories ({HERO_CATEGORIES.length})</option>
           {HERO_CATEGORIES.map((cat) => (
             <option key={cat.slug} value={cat.slug}>
               {cat.icon} {cat.name}
@@ -111,6 +148,146 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
           ))}
         </select>
       </div>
+
+      {/* Subcategory Filter (If category has defined subcategories) */}
+      {availableSubcategories && availableSubcategories.length > 0 && (
+        <div className="filter-group">
+          <label htmlFor="filter-subcategory" className="filter-label">
+            Subcategory
+          </label>
+          <select
+            id="filter-subcategory"
+            className="filter-select"
+            value={selectedSubcategory}
+            onChange={(e) => onSubcategoryChange && onSubcategoryChange(e.target.value)}
+          >
+            <option value="all">All Subcategories</option>
+            {availableSubcategories.map((subcat) => (
+              <option key={subcat} value={subcat}>
+                {subcat}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      {/* ── Category-Specific Filter: Solar Rent vs Buy ── */}
+      {selectedCategory === 'solar-solutions' && (
+        <div className="filter-group">
+          <label htmlFor="filter-transaction" className="filter-label">
+            Solar Acquisition (Rent vs Buy)
+          </label>
+          <select
+            id="filter-transaction"
+            className="filter-select"
+            value={transactionFilter}
+            onChange={(e) => onTransactionChange && onTransactionChange(e.target.value)}
+          >
+            <option value="all">All Options (Rent &amp; Buy)</option>
+            <option value="rent">Rental Plan Only</option>
+            <option value="buy">Purchase / Turnkey Only</option>
+          </select>
+        </div>
+      )}
+
+      {/* ── Category-Specific Filter: EPABX IP vs Analog ── */}
+      {selectedCategory === 'epabx-intercom-systems' && (
+        <div className="filter-group">
+          <label htmlFor="filter-system-type" className="filter-label">
+            System Architecture (IP vs Analog)
+          </label>
+          <select
+            id="filter-system-type"
+            className="filter-select"
+            value={systemTypeFilter}
+            onChange={(e) => onSystemTypeChange && onSystemTypeChange(e.target.value)}
+          >
+            <option value="all">All Architectures (IP &amp; Analog)</option>
+            <option value="ip">IP-Based Systems (VoIP / SIP)</option>
+            <option value="analog">Analog Systems (PSTN / 2-Wire)</option>
+          </select>
+        </div>
+      )}
+
+      {/* ── Category-Specific Filter: Air Conditioners (AC) ── */}
+      {selectedCategory === 'air-conditioners' && (
+        <>
+          <div className="filter-group">
+            <label htmlFor="filter-ac-type" className="filter-label">
+              AC Form Factor
+            </label>
+            <select
+              id="filter-ac-type"
+              className="filter-select"
+              value={acTypeFilter}
+              onChange={(e) => onAcTypeChange && onAcTypeChange(e.target.value)}
+            >
+              <option value="all">All AC Types</option>
+              <option value="split">Split AC</option>
+              <option value="inverter">Inverter AC</option>
+              <option value="window">Window AC</option>
+              <option value="commercial">Commercial Cassette AC</option>
+            </select>
+          </div>
+
+          <div className="filter-group">
+            <label htmlFor="filter-ac-tonnage" className="filter-label">
+              Cooling Capacity (Tonnage)
+            </label>
+            <select
+              id="filter-ac-tonnage"
+              className="filter-select"
+              value={acTonnageFilter}
+              onChange={(e) => onAcTonnageChange && onAcTonnageChange(e.target.value)}
+            >
+              <option value="all">All Capacities</option>
+              <option value="1.0">1.0 Ton</option>
+              <option value="1.5">1.5 Ton</option>
+              <option value="2.0">2.0 Ton</option>
+              <option value="3.0">3.0+ Ton Commercial</option>
+            </select>
+          </div>
+        </>
+      )}
+
+      {/* ── Category-Specific Filter: Alkaline RO vs Standard RO ── */}
+      {selectedCategory === 'alkaline-ro-water-purification' && (
+        <div className="filter-group">
+          <label htmlFor="filter-purification" className="filter-label">
+            Purification Technology
+          </label>
+          <select
+            id="filter-purification"
+            className="filter-select"
+            value={purificationFilter}
+            onChange={(e) => onPurificationChange && onPurificationChange(e.target.value)}
+          >
+            <option value="all">All Water Systems</option>
+            <option value="alkaline">Alkaline RO (pH 8.0 - 9.5 Mineral Boost)</option>
+            <option value="standard_ro">Standard Commercial RO</option>
+          </select>
+        </div>
+      )}
+
+      {/* ── Category-Specific Filter: IT Racks Height & Form Factor ── */}
+      {selectedCategory === 'it-server-racks' && (
+        <div className="filter-group">
+          <label htmlFor="filter-rack-height" className="filter-label">
+            Rack Mounting &amp; Form Factor
+          </label>
+          <select
+            id="filter-rack-height"
+            className="filter-select"
+            value={rackHeightFilter}
+            onChange={(e) => onRackHeightChange && onRackHeightChange(e.target.value)}
+          >
+            <option value="all">All Racks &amp; Accessories</option>
+            <option value="floor">Floor-Standing Server Racks (24U - 42U)</option>
+            <option value="wall">Wall-Mount Comms Cabinets (6U - 15U)</option>
+            <option value="accessories">PDUs, Shelves &amp; Cooling Accessories</option>
+          </select>
+        </div>
+      )}
 
       {/* Brand / Manufacturer Filter */}
       {availableBrands && availableBrands.length > 0 && (

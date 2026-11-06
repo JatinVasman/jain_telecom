@@ -1,232 +1,581 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '../../context/auth-context';
-import { RoleType, ApprovalStatus } from '@rental-platform/types';
+import { dashboardService } from '../../services/dashboard.service';
+import {
+  DashboardLayout,
+  DashboardNavGroup,
+} from '../../components/dashboard/DashboardLayout';
+import { DashboardStatCard } from '../../components/dashboard/DashboardStatCard';
+import { DashboardDataTable } from '../../components/dashboard/DashboardDataTable';
+import { DashboardModal } from '../../components/dashboard/DashboardModal';
+import {
+  RoleType,
+  ApprovalStatus,
+  PartnerDashboardOverview,
+  PartnerReferralItem,
+  ReferralStatus,
+  ReferralType,
+} from '@rental-platform/types';
 
-export default function PartnerPortalPage() {
-  const { user, isAuthenticated } = useAuth();
+export default function CommercialPartnerDashboardPage() {
+  const router = useRouter();
+  const { user, isAuthenticated, loading } = useAuth();
 
-  const partnerRole = user?.roles.find((r) => r.name === RoleType.PARTNER);
+  const [activeTab, setActiveTab] = useState('overview');
+  const [dataLoading, setDataLoading] = useState(true);
+
+  // Data
+  const [overview, setOverview] = useState<PartnerDashboardOverview | null>(null);
+  const [referrals, setReferrals] = useState<PartnerReferralItem[]>([]);
+
+  // Modals & Forms
+  const [isSubmitLeadOpen, setIsSubmitLeadOpen] = useState(false);
+  const [newLead, setNewLead] = useState({
+    name: '',
+    company: '',
+    contactEmail: '',
+    contactPhone: '',
+    location: 'Mumbai',
+    referralType: ReferralType.BUSINESS_LEAD,
+    description: '',
+  });
+  const [successBanner, setSuccessBanner] = useState<string | null>(null);
+
+  const partnerRole = user?.roles?.find((r) => r.name === RoleType.PARTNER);
   const isApproved = partnerRole?.approvalStatus === ApprovalStatus.APPROVED;
-  const isPending = partnerRole?.approvalStatus === ApprovalStatus.PENDING_REVIEW;
+
+  const loadPartnerData = useCallback(async () => {
+    setDataLoading(true);
+    try {
+      const [ovData, refsData] = await Promise.all([
+        dashboardService.getPartnerDashboard(),
+        dashboardService.getPartnerReferrals(),
+      ]);
+      setOverview(ovData);
+      setReferrals(refsData);
+    } catch (err) {
+      console.error('Failed to load partner data:', err);
+    } finally {
+      setDataLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!loading) {
+      if (!isAuthenticated) {
+        router.push('/login');
+      } else {
+        loadPartnerData();
+      }
+    }
+  }, [loading, isAuthenticated, router, loadPartnerData]);
+
+  if (loading || dataLoading) {
+    return (
+      <div style={{ display: 'flex', minHeight: '80vh', alignItems: 'center', justifyContent: 'center' }}>
+        <div style={{ textAlign: 'center' }}>
+          <div
+            style={{
+              width: '40px',
+              height: '40px',
+              border: '3px solid #cbd5e1',
+              borderTopColor: '#00337e',
+              borderRadius: '50%',
+              animation: 'spin 0.8s linear infinite',
+              margin: '0 auto 1rem',
+            }}
+          />
+          <p style={{ color: '#64748b', fontSize: '0.9rem' }}>Loading Partner Portal...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Handlers
+  const handleSubmitLead = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newLead.name.trim() || !newLead.contactEmail.trim()) {
+      alert('Name and contact email are required.');
+      return;
+    }
+    try {
+      await dashboardService.submitPartnerReferral(newLead);
+      setIsSubmitLeadOpen(false);
+      setNewLead({
+        name: '',
+        company: '',
+        contactEmail: '',
+        contactPhone: '',
+        location: 'Mumbai',
+        referralType: ReferralType.BUSINESS_LEAD,
+        description: '',
+      });
+      setSuccessBanner(
+        'Lead submitted successfully! Our enterprise partnerships team will contact the lead and record tracking updates.',
+      );
+      await loadPartnerData();
+      setTimeout(() => setSuccessBanner(null), 6000);
+    } catch (err: any) {
+      alert(err?.message || 'Failed to submit referral lead');
+    }
+  };
+
+  const partnerNavGroups: DashboardNavGroup[] = [
+    {
+      title: 'COMMERCIAL AFFILIATE',
+      items: [
+        { id: 'overview', label: 'Overview', icon: '📊' },
+        { id: 'referrals', label: 'Referrals & Leads', icon: '🤝', badge: referrals.length },
+        { id: 'submit-lead', label: 'Submit New Lead', icon: '➕' },
+        { id: 'commissions', label: 'Commission Ledger', icon: '💰' },
+        { id: 'payouts', label: 'Payout Statements', icon: '🏦' },
+        { id: 'performance', label: 'Performance Reports', icon: '📈', isComingSoon: true },
+      ],
+    },
+    {
+      title: 'ACCOUNT',
+      items: [
+        { id: 'profile', label: 'Partner Profile', icon: '🏢', href: '/account/profile' },
+        { id: 'security', label: 'Account Security', icon: '🔒', href: '/account/security' },
+      ],
+    },
+  ];
 
   return (
-    <div className="page-container" style={{ maxWidth: '820px', padding: '3rem 1.5rem 5rem' }}>
-      <div style={{ marginBottom: '1.5rem' }}>
-        <Link href="/" style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>
-          ← Back to Marketplace
-        </Link>
-      </div>
-
-      <div
-        className="card"
-        style={{
-          padding: '2.5rem',
-          borderRadius: 'var(--radius-lg)',
-          boxShadow: 'var(--shadow-md)',
-          border: '1px solid var(--border-light)',
-          background: '#ffffff',
-          textAlign: 'center',
-        }}
-      >
+    <DashboardLayout
+      roleTitle="Commercial Partner Portal"
+      roleBadge="Business Affiliate"
+      navGroups={partnerNavGroups}
+      activeItemId={activeTab}
+      onSelectItem={(id) => {
+        if (id === 'submit-lead') {
+          setIsSubmitLeadOpen(true);
+        } else {
+          setActiveTab(id);
+        }
+      }}
+      actions={
+        <button
+          type="button"
+          onClick={() => setIsSubmitLeadOpen(true)}
+          className="btn btn-primary btn-sm"
+        >
+          + Submit New Referral Lead
+        </button>
+      }
+    >
+      {/* Pending Account Review Banner */}
+      {!isApproved && (
         <div
           style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: '64px',
-            height: '64px',
-            borderRadius: '50%',
-            background: 'var(--teal-50)',
-            border: '2px solid var(--teal-200)',
-            fontSize: '2rem',
-            marginBottom: '1.25rem',
-          }}
-        >
-          🤝
-        </div>
-
-        <span
-          style={{
-            display: 'inline-block',
-            fontSize: '0.75rem',
-            fontWeight: 700,
-            color: 'var(--teal-700)',
-            background: 'var(--teal-50)',
-            border: '1px solid var(--teal-200)',
-            padding: '0.25rem 0.75rem',
-            borderRadius: '9999px',
-            textTransform: 'uppercase',
-            letterSpacing: '0.06em',
-            marginBottom: '0.85rem',
-          }}
-        >
-          Commercial Affiliates
-        </span>
-
-        <h1
-          style={{
-            fontSize: '1.875rem',
-            fontWeight: 800,
-            color: 'var(--text-primary)',
-            letterSpacing: '-0.02em',
-            margin: '0 0 0.75rem',
-          }}
-        >
-          Commercial Partner Portal
-        </h1>
-
-        {/* Dynamic RBAC Status Feedback */}
-        {isAuthenticated && user ? (
-          partnerRole ? (
-            isApproved ? (
-              <div
-                style={{
-                  background: '#f0fdf4',
-                  border: '1px solid #bbf7d0',
-                  borderRadius: 'var(--radius-md)',
-                  padding: '1rem',
-                  color: '#166534',
-                  fontSize: '0.9rem',
-                  maxWidth: '560px',
-                  margin: '0 auto 1.5rem',
-                }}
-              >
-                <strong>Welcome, {user.name}!</strong> Your Commercial Partner account is active and verified. Referral
-                tracking and settlement modules will become available in upcoming business phases.
-              </div>
-            ) : isPending ? (
-              <div
-                style={{
-                  background: '#fffbeb',
-                  border: '1px solid #fef3c7',
-                  borderRadius: 'var(--radius-md)',
-                  padding: '1rem',
-                  color: '#92400e',
-                  fontSize: '0.9rem',
-                  maxWidth: '560px',
-                  margin: '0 auto 1.5rem',
-                  textAlign: 'left',
-                }}
-              >
-                <strong>Application Status: Pending Review</strong>
-                <p style={{ margin: '0.35rem 0 0', fontSize: '0.85rem' }}>
-                  Your partner application has been submitted and is currently being processed by our commercial
-                  partnerships team. You will receive an email upon activation.
-                </p>
-              </div>
-            ) : (
-              <div
-                style={{
-                  background: '#fef2f2',
-                  border: '1px solid #fecaca',
-                  borderRadius: 'var(--radius-md)',
-                  padding: '1rem',
-                  color: '#991b1b',
-                  fontSize: '0.9rem',
-                  maxWidth: '560px',
-                  margin: '0 auto 1.5rem',
-                }}
-              >
-                Status: {partnerRole.approvalStatus}.
-              </div>
-            )
-          ) : (
-            <div
-              style={{
-                background: '#f8fafc',
-                border: '1px solid var(--border-medium)',
-                borderRadius: 'var(--radius-md)',
-                padding: '1rem',
-                color: 'var(--text-secondary)',
-                fontSize: '0.9rem',
-                maxWidth: '560px',
-                margin: '0 auto 1.5rem',
-              }}
-            >
-              You are signed in as <strong>{user.name}</strong>, but do not yet hold an approved Commercial Partner role.
-            </div>
-          )
-        ) : (
-          <p
-            style={{
-              fontSize: '0.975rem',
-              maxWidth: '560px',
-              margin: '0 auto 1.75rem',
-              color: 'var(--text-muted)',
-              lineHeight: 1.6,
-            }}
-          >
-            Accessing partnership tracking, referral links, and commission settlements requires an authenticated Partner
-            account.
-          </p>
-        )}
-
-        <div
-          style={{
-            background: '#f8fafc',
-            border: '1px dashed var(--border-medium)',
-            borderRadius: 'var(--radius-md)',
-            padding: '1.25rem 1.5rem',
-            maxWidth: '540px',
-            margin: '0 auto 2rem',
-            textAlign: 'left',
-          }}
-        >
-          <p
-            style={{
-              margin: '0 0 0.5rem',
-              fontSize: '0.825rem',
-              fontWeight: 700,
-              color: 'var(--teal-800)',
-              textTransform: 'uppercase',
-              letterSpacing: '0.04em',
-            }}
-          >
-            🔒 Upcoming Partner Modules
-          </p>
-          <ul
-            style={{
-              margin: 0,
-              paddingLeft: '1.2rem',
-              fontSize: '0.85rem',
-              color: 'var(--text-secondary)',
-              lineHeight: 1.6,
-            }}
-          >
-            <li>Dedicated affiliate tracking links & QR codes</li>
-            <li>Real-time referral conversion analytics</li>
-            <li>Commission statements & automated monthly payouts</li>
-            <li>Marketing collateral & co-branded fleet rental pages</li>
-          </ul>
-        </div>
-
-        <div
-          style={{
+            padding: '1rem 1.25rem',
+            borderRadius: '10px',
+            background: '#fffbeb',
+            border: '1px solid #fde68a',
+            color: '#92400e',
+            fontSize: '0.875rem',
+            lineHeight: 1.5,
+            marginBottom: '1.5rem',
             display: 'flex',
-            gap: '1rem',
-            justifyContent: 'center',
-            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: '0.75rem',
           }}
         >
-          {isAuthenticated ? (
-            <Link href="/account" className="btn btn-primary btn-md">
-              View Your Account Center →
-            </Link>
-          ) : (
-            <>
-              <Link href="/login" className="btn btn-primary btn-md">
-                Sign In to Partner Portal →
-              </Link>
-              <Link href="/register" className="btn btn-outline btn-md">
-                Register as Commercial Partner
-              </Link>
-            </>
-          )}
+          <span style={{ fontSize: '1.25rem' }}>ℹ️</span>
+          <div>
+            <strong>Commercial Partner Review: Active Verification Stage</strong>
+            <div>
+              Your affiliate contract is undergoing standard compliance processing. You can submit potential referral
+              leads below; commissions activate as accounts are verified.
+            </div>
+          </div>
         </div>
-      </div>
-    </div>
+      )}
+
+      {/* Success Notification */}
+      {successBanner && (
+        <div
+          role="status"
+          style={{
+            padding: '0.85rem 1.25rem',
+            background: '#f0fdf4',
+            border: '1px solid #bbf7d0',
+            borderRadius: '8px',
+            color: '#166534',
+            fontSize: '0.875rem',
+            fontWeight: 600,
+            marginBottom: '1.5rem',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.5rem',
+          }}
+        >
+          <span>✓</span>
+          <span>{successBanner}</span>
+        </div>
+      )}
+
+      {/* 1. OVERVIEW TAB */}
+      {activeTab === 'overview' && (
+        <div>
+          {/* KPI Metrics */}
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))',
+              gap: '1rem',
+              marginBottom: '2rem',
+            }}
+          >
+            <DashboardStatCard
+              title="Total Referrals"
+              value={overview?.totalReferrals || 0}
+              subtitle="All registered leads"
+              icon="🤝"
+              accentColor="#00337e"
+            />
+            <DashboardStatCard
+              title="Approved Leads"
+              value={overview?.approvedReferrals || 0}
+              subtitle="Eligible for payouts"
+              icon="✓"
+              accentColor="#16a34a"
+            />
+            <DashboardStatCard
+              title="Under Review"
+              value={overview?.newReferrals || 0}
+              subtitle="Pending review"
+              icon="⏳"
+              accentColor="#f59e0b"
+            />
+            <DashboardStatCard
+              title="Earned Commission"
+              value={`₹${(overview?.totalCommissionEarned || 0).toLocaleString()}`}
+              subtitle="Lifetime earnings"
+              icon="💰"
+              accentColor="#059669"
+            />
+            <DashboardStatCard
+              title="Pending Commission"
+              value={`₹${(overview?.pendingCommission || 0).toLocaleString()}`}
+              subtitle="Awaiting next cycle"
+              icon="⏳"
+              accentColor="#d97706"
+            />
+            <DashboardStatCard
+              title="Paid Commission"
+              value={`₹${(overview?.paidCommission || 0).toLocaleString()}`}
+              subtitle="Settled to bank"
+              icon="🏦"
+              accentColor="#0a4d97"
+            />
+          </div>
+
+          {/* Quick Lead Referral Section */}
+          <div
+            style={{
+              background: '#ffffff',
+              borderRadius: '12px',
+              border: '1px solid #e2e8f0',
+              padding: '1.5rem',
+              marginBottom: '2rem',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+              <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#001533', margin: 0 }}>
+                Recent Referral Activity
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsSubmitLeadOpen(true)}
+                className="btn btn-primary btn-sm"
+              >
+                + Submit Referral
+              </button>
+            </div>
+            <p style={{ color: '#64748b', fontSize: '0.85rem', marginBottom: '1.25rem' }}>
+              Refer enterprise clients looking for heavy equipment, fleet product owners wishing to list equipment, or
+              long-term infrastructure sites.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* 2. REFERRALS & LEADS TAB */}
+      {(activeTab === 'referrals' || activeTab === 'overview') && (
+        <div>
+          <DashboardDataTable<PartnerReferralItem>
+            title="My Submitted Referrals"
+            searchPlaceholder="Search referrals..."
+            searchFilterKey={(r) => `${r.name} ${r.company || ''} ${r.referenceId}`}
+            data={referrals}
+            actionButton={
+              <button
+                type="button"
+                onClick={() => setIsSubmitLeadOpen(true)}
+                className="btn btn-primary btn-sm"
+              >
+                + New Referral Lead
+              </button>
+            }
+            columns={[
+              {
+                key: 'name',
+                header: 'Lead Name & Company',
+                render: (r) => (
+                  <div>
+                    <div style={{ fontWeight: 700, color: '#001533' }}>{r.name}</div>
+                    <div style={{ fontSize: '0.78rem', color: '#64748b' }}>
+                      {r.company ? `${r.company} • ` : ''}Ref: <span style={{ fontFamily: 'monospace' }}>{r.referenceId}</span>
+                    </div>
+                  </div>
+                ),
+              },
+              {
+                key: 'contact',
+                header: 'Contact Details',
+                render: (r) => (
+                  <div style={{ fontSize: '0.8rem' }}>
+                    <div style={{ color: '#00337e' }}>{r.contactEmail}</div>
+                    <div style={{ color: '#64748b' }}>{r.contactPhone} • {r.location}</div>
+                  </div>
+                ),
+              },
+              {
+                key: 'type',
+                header: 'Referral Type',
+                render: (r) => (
+                  <span
+                    style={{
+                      fontSize: '0.72rem',
+                      fontWeight: 700,
+                      padding: '0.15rem 0.5rem',
+                      borderRadius: '4px',
+                      background: '#f0f7ff',
+                      color: '#00337e',
+                    }}
+                  >
+                    {r.referralType}
+                  </span>
+                ),
+              },
+              {
+                key: 'commission',
+                header: 'Commission Amount',
+                render: (r) => (
+                  <div>
+                    <div style={{ fontWeight: 700, color: '#059669' }}>
+                      ₹{r.commissionAmount.toLocaleString()}
+                    </div>
+                    <div style={{ fontSize: '0.72rem', color: '#64748b' }}>
+                      Payout: {r.payoutStatus}
+                    </div>
+                  </div>
+                ),
+              },
+              {
+                key: 'status',
+                header: 'Lead Status',
+                render: (r) => (
+                  <span
+                    style={{
+                      fontSize: '0.72rem',
+                      fontWeight: 700,
+                      padding: '0.2rem 0.55rem',
+                      borderRadius: '9999px',
+                      background:
+                        r.status === ReferralStatus.APPROVED || r.status === ReferralStatus.CONVERTED
+                          ? '#dcfce7'
+                          : r.status === ReferralStatus.UNDER_REVIEW
+                            ? '#fef3c7'
+                            : '#f1f5f9',
+                      color:
+                        r.status === ReferralStatus.APPROVED || r.status === ReferralStatus.CONVERTED
+                          ? '#166534'
+                          : r.status === ReferralStatus.UNDER_REVIEW
+                            ? '#92400e'
+                            : '#475569',
+                    }}
+                  >
+                    {r.status}
+                  </span>
+                ),
+              },
+            ]}
+          />
+        </div>
+      )}
+
+      {/* 3. COMMISSIONS & PAYOUTS TAB */}
+      {(activeTab === 'commissions' || activeTab === 'payouts') && (
+        <div
+          style={{
+            background: '#ffffff',
+            borderRadius: '12px',
+            border: '1px solid #e2e8f0',
+            padding: '2rem',
+          }}
+        >
+          <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: '#001533', margin: '0 0 1rem' }}>
+            Commission Rules & Settlement Schedule
+          </h3>
+          <p style={{ color: '#64748b', fontSize: '0.875rem', lineHeight: 1.6, marginBottom: '1.5rem' }}>
+            Commissions are approved by platform administration upon successful agreement execution or booking
+            conversion. Partners cannot edit commission amounts. Monthly settlements are disbursed directly to your
+            verified corporate account.
+          </p>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem' }}>
+            <div style={{ padding: '1.25rem', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+              <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#00337e', textTransform: 'uppercase' }}>
+                Customer Referral
+              </div>
+              <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#001533', margin: '0.25rem 0' }}>
+                ₹5,000 / Booking
+              </div>
+              <p style={{ fontSize: '0.78rem', color: '#64748b', margin: 0 }}>
+                Awarded upon successful completion of the client&apos;s initial rental period.
+              </p>
+            </div>
+            <div style={{ padding: '1.25rem', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+              <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#00337e', textTransform: 'uppercase' }}>
+                Product Owner Fleet Lead
+              </div>
+              <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#001533', margin: '0.25rem 0' }}>
+                ₹8,500 / Supplier
+              </div>
+              <p style={{ fontSize: '0.78rem', color: '#64748b', margin: 0 }}>
+                Awarded once supplier completes onboarding and lists at least 3 active equipment assets.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Submit Referral Lead */}
+      {isSubmitLeadOpen && (
+        <DashboardModal
+          isOpen={isSubmitLeadOpen}
+          onClose={() => setIsSubmitLeadOpen(false)}
+          title="Submit Referral Opportunity"
+          subtitle="Provide contact and lead details for commercial follow-up."
+        >
+          <form onSubmit={handleSubmitLead}>
+            <div style={{ marginBottom: '1rem' }}>
+              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>
+                Lead / Contact Name *
+              </label>
+              <input
+                type="text"
+                required
+                value={newLead.name}
+                onChange={(e) => setNewLead({ ...newLead, name: e.target.value })}
+                placeholder="e.g. Vikram Singhania"
+                style={{ width: '100%', padding: '0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+              />
+            </div>
+
+            <div style={{ marginBottom: '1rem' }}>
+              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>
+                Company / Organization
+              </label>
+              <input
+                type="text"
+                value={newLead.company}
+                onChange={(e) => setNewLead({ ...newLead, company: e.target.value })}
+                placeholder="e.g. Singhania Infra Projects"
+                style={{ width: '100%', padding: '0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+              />
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.75rem', marginBottom: '1rem' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>
+                  Contact Email *
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={newLead.contactEmail}
+                  onChange={(e) => setNewLead({ ...newLead, contactEmail: e.target.value })}
+                  placeholder="contact@company.com"
+                  style={{ width: '100%', padding: '0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>
+                  Contact Phone
+                </label>
+                <input
+                  type="tel"
+                  value={newLead.contactPhone}
+                  onChange={(e) => setNewLead({ ...newLead, contactPhone: e.target.value })}
+                  placeholder="+91 98000 11223"
+                  style={{ width: '100%', padding: '0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+                />
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.75rem', marginBottom: '1rem' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>
+                  Referral Type
+                </label>
+                <select
+                  value={newLead.referralType}
+                  onChange={(e) => setNewLead({ ...newLead, referralType: e.target.value as any })}
+                  style={{ width: '100%', padding: '0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+                >
+                  <option value={ReferralType.BUSINESS_LEAD}>Business Enterprise Client</option>
+                  <option value={ReferralType.PRODUCT_OWNER}>Equipment Fleet Supplier</option>
+                  <option value={ReferralType.CUSTOMER}>Individual Renter Client</option>
+                </select>
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>
+                  City / Location
+                </label>
+                <input
+                  type="text"
+                  value={newLead.location}
+                  onChange={(e) => setNewLead({ ...newLead, location: e.target.value })}
+                  style={{ width: '100%', padding: '0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+                />
+              </div>
+            </div>
+
+            <div style={{ marginBottom: '1.5rem' }}>
+              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>
+                Requirements & Context:
+              </label>
+              <textarea
+                rows={3}
+                value={newLead.description}
+                onChange={(e) => setNewLead({ ...newLead, description: e.target.value })}
+                placeholder="Mention specific rental requirements, fleet sizes, or deployment timelines..."
+                style={{ width: '100%', padding: '0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+              />
+            </div>
+
+            <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                onClick={() => setIsSubmitLeadOpen(false)}
+                className="btn btn-secondary btn-sm"
+              >
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-primary btn-sm">
+                Submit Referral
+              </button>
+            </div>
+          </form>
+        </DashboardModal>
+      )}
+    </DashboardLayout>
   );
 }

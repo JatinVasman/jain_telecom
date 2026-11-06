@@ -77,6 +77,13 @@ class AuthService {
     });
   }
 
+  async adminLogin(payload: LoginPayload): Promise<AuthResponse> {
+    return this.request('/admin/login', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
   async logout(): Promise<{ message: string }> {
     return this.request('/logout', {
       method: 'POST',

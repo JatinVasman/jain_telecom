@@ -108,20 +108,20 @@ export const Header: React.FC = () => {
             </li>
             <li>
               <Link
-                href="/about"
-                className={`nav-link ${pathname === '/about' ? 'active' : ''}`}
-                title="About"
-              >
-                About
-              </Link>
-            </li>
-            <li>
-              <Link
                 href="/categories"
                 className={`nav-link ${pathname === '/categories' || pathname?.startsWith('/categories/') ? 'active' : ''}`}
                 title="Categories"
               >
                 Categories
+              </Link>
+            </li>
+            <li>
+              <Link
+                href="/companies"
+                className={`nav-link ${pathname === '/companies' || pathname?.startsWith('/companies/') ? 'active' : ''}`}
+                title="Manufacturers & Brands"
+              >
+                Companies
               </Link>
             </li>
             <li>
@@ -428,19 +428,19 @@ export const Header: React.FC = () => {
                 <span className="mobile-link-arrow">→</span>
               </Link>
               <Link
-                href="/about"
-                className={`nav-mobile-link ${pathname === '/about' ? 'active' : ''}`}
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                <span>About</span>
-                <span className="mobile-link-arrow">→</span>
-              </Link>
-              <Link
                 href="/categories"
                 className={`nav-mobile-link ${pathname === '/categories' || pathname?.startsWith('/categories/') ? 'active' : ''}`}
                 onClick={() => setMobileMenuOpen(false)}
               >
                 <span>Categories</span>
+                <span className="mobile-link-arrow">→</span>
+              </Link>
+              <Link
+                href="/companies"
+                className={`nav-mobile-link ${pathname === '/companies' || pathname?.startsWith('/companies/') ? 'active' : ''}`}
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                <span>Companies</span>
                 <span className="mobile-link-arrow">→</span>
               </Link>
               <Link

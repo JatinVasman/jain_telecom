@@ -2,8 +2,12 @@ import { IsEmail, IsNotEmpty, IsOptional, IsBoolean, IsString } from 'class-vali
 import { Transform } from 'class-transformer';
 
 export class LoginDto {
-  @IsEmail({}, { message: 'A valid email address is required' })
-  @Transform(({ value }: { value: string }) => value?.trim().toLowerCase())
+  @IsEmail({}, { message: 'A valid email address or admin identifier is required' })
+  @Transform(({ value }: { value: string }) => {
+    const v = value?.trim().toLowerCase();
+    if (v === 'admin') return 'admin@jainsolutions.com';
+    return v;
+  })
   email!: string;
 
   @IsString()

@@ -97,9 +97,51 @@ const HERO_SLIDES: HeroSlideType[] = [
     ctaHref: '/categories/storage-devices',
     accentBg: 'rgba(16, 185, 129, 0.18)',
     accentColor: '#6ee7b7',
-    ariaLabel: 'Slide 5 of 6: Enterprise NAS Units & Ultra-Fast NVMe Arrays',
+    ariaLabel: 'Slide 5 of 9: Enterprise NAS Units & Ultra-Fast NVMe Arrays',
   },
-  /* 6. Customer Search & Contact */
+  /* 6. NEW Slide: Solar Solutions */
+  {
+    type: 'original',
+    id: 'slide-solar',
+    image: '/hero/solar-solutions.jpg',
+    eyebrow: 'Solar Energy & Rentals',
+    headline: 'High-Efficiency Solar PV Arrays, Inverters & Storage',
+    sub: 'Tier-1 monocrystalline panels, hybrid solar inverters, and turnkey rooftop power setups available for purchase or rental.',
+    cta: 'Explore Solar Solutions',
+    ctaHref: '/categories?category=solar-solutions',
+    accentBg: 'rgba(245, 158, 11, 0.18)',
+    accentColor: '#fde68a',
+    ariaLabel: 'Slide 6 of 9: High-Efficiency Solar PV Arrays, Inverters & Storage',
+  },
+  /* 7. NEW Slide: EPABX & Intercom */
+  {
+    type: 'original',
+    id: 'slide-epabx',
+    image: '/hero/epabx-intercom.jpg',
+    eyebrow: 'Unified Communications',
+    headline: 'Enterprise IP-PBX Communication Servers & Intercom',
+    sub: 'SIP-enabled VoIP communication gateways, digital office extensions, and multi-line intercoms for seamless operations.',
+    cta: 'Explore EPABX & Intercom',
+    ctaHref: '/categories?category=epabx-intercom-systems',
+    accentBg: 'rgba(59, 130, 246, 0.18)',
+    accentColor: '#93c5fd',
+    ariaLabel: 'Slide 7 of 9: Enterprise IP-PBX Communication Servers & Intercom',
+  },
+  /* 8. NEW Slide: Air Conditioners */
+  {
+    type: 'original',
+    id: 'slide-ac',
+    image: '/hero/air-conditioners.jpg',
+    eyebrow: 'HVAC & Climate Control',
+    headline: '5-Star Inverter Split & Commercial Cooling Fleet',
+    sub: 'High-ambient energy-efficient inverter split ACs and commercial cassette units ready for fast deployment.',
+    cta: 'Explore Air Conditioners',
+    ctaHref: '/categories?category=air-conditioners',
+    accentBg: 'rgba(6, 182, 212, 0.18)',
+    accentColor: '#a5f3fc',
+    ariaLabel: 'Slide 8 of 9: 5-Star Inverter Split & Commercial Cooling Fleet',
+  },
+  /* 9. Customer Search & Contact */
   {
     type: 'contact',
     id: 'slide-contact',
@@ -107,7 +149,7 @@ const HERO_SLIDES: HeroSlideType[] = [
     headline: "Couldn't find what you're looking for?",
     cta: 'Contact Us →',
     ctaHref: '/contact',
-    ariaLabel: "Slide 6 of 6: Couldn't find what you're looking for?",
+    ariaLabel: "Slide 9 of 9: Couldn't find what you're looking for?",
   },
 ];
 

@@ -2,9 +2,9 @@ import React from 'react';
 import Link from 'next/link';
 import { PromoBanner } from '../components/PromoBanner';
 import { ProductGrid } from '../components/ProductGrid';
-import { ProductCard } from '../components/ProductCard';
+import { PopularEquipmentSection } from '../components/PopularEquipmentSection';
+import { CompaniesSection } from '../components/CompaniesSection';
 import { HowItWorksSection } from '../components/HowItWorksSection';
-import { FEATURED_PRODUCTS } from '../lib/mock-data';
 
 export default function HomePage() {
   return (
@@ -12,41 +12,14 @@ export default function HomePage() {
       {/* Promotional Carousel */}
       <PromoBanner />
 
-      {/* Product & Category Browsing Grid */}
+      {/* Product & Category Browsing Grid in Hero Section */}
       <ProductGrid />
 
-      {/* Popular / Featured Equipment Rentals */}
-      <section id="featured-equipment" className="section-block">
-        <div className="page-container">
-          <div
-            className="section-header"
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'flex-end',
-              flexWrap: 'wrap',
-              gap: '1rem',
-            }}
-          >
-            <div>
-              <span className="section-tag">Verified Inventory</span>
-              <h2 className="section-title">Popular Equipment Rentals</h2>
-              <p className="section-desc">
-                Professional-grade telecom, networking, and security equipment ready for deployment.
-              </p>
-            </div>
-            <Link href="/categories" className="btn btn-secondary btn-sm">
-              Explore All Categories →
-            </Link>
-          </div>
+      {/* Organized & Limited Popular Equipment Rentals */}
+      <PopularEquipmentSection />
 
-          <div className="product-grid">
-            {FEATURED_PRODUCTS.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-          </div>
-        </div>
-      </section>
+      {/* Verified Enterprise Manufacturers & Brands Directory Showcase */}
+      <CompaniesSection />
 
       {/* 5. How Renting Works — Premium Scroll-Driven Image Cards */}
       <HowItWorksSection />

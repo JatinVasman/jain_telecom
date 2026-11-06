@@ -26,6 +26,8 @@ export default function ProductDetailPage({ params }: ProductDetailPageProps) {
     notFound();
   }
 
+  const productPageLink = item.officialProductUrl || item.brandWebsiteUrl;
+
   const galleryImages =
     item.galleryImages && item.galleryImages.length > 0
       ? item.galleryImages
@@ -39,6 +41,7 @@ export default function ProductDetailPage({ params }: ProductDetailPageProps) {
         items={[
           { label: 'Categories', href: '/categories' },
           { label: item.category, href: `/categories/${item.categorySlug}` },
+          ...(item.subcategory ? [{ label: item.subcategory, href: `/categories?category=${item.categorySlug}&subcategory=${encodeURIComponent(item.subcategory)}` }] : []),
           { label: item.name },
         ]}
       />
@@ -152,14 +155,14 @@ export default function ProductDetailPage({ params }: ProductDetailPageProps) {
                       {item.brand || 'Enterprise Grade'}
                     </td>
                   </tr>
-                  {item.officialProductUrl && (
+                  {productPageLink && (
                     <tr>
                       <td style={{ fontWeight: 600, color: 'var(--text-muted)' }}>
-                        Official Manufacturer Page
+                        Official Manufacturer Product Page
                       </td>
                       <td>
                         <a
-                          href={item.officialProductUrl}
+                          href={productPageLink}
                           target="_blank"
                           rel="noopener noreferrer"
                           style={{
@@ -191,7 +194,7 @@ export default function ProductDetailPage({ params }: ProductDetailPageProps) {
           </div>
 
           {/* Official Manufacturer Verification Box */}
-          {item.officialProductUrl && (
+          {productPageLink && (
             <div
               style={{
                 background: 'linear-gradient(135deg, rgba(24, 119, 242, 0.05) 0%, rgba(14, 165, 233, 0.08) 100%)',
@@ -218,7 +221,7 @@ export default function ProductDetailPage({ params }: ProductDetailPageProps) {
                 </p>
               </div>
               <a
-                href={item.officialProductUrl}
+                href={productPageLink}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn btn-outline btn-sm"
@@ -310,7 +313,7 @@ export default function ProductDetailPage({ params }: ProductDetailPageProps) {
           }}
         >
           <div style={{ marginBottom: '1.25rem' }}>
-            <span className="product-category-tag">{item.category}</span>
+            <span className="product-category-tag">{item.subcategory || item.category}</span>
             <h1
               style={{
                 fontSize: '1.5rem',
@@ -331,7 +334,7 @@ export default function ProductDetailPage({ params }: ProductDetailPageProps) {
                 fontWeight: 500,
               }}
             >
-              ✓ Verified Equipment &bull; Ready to Rent
+              ✓ Verified Equipment &bull; Ready for Dispatch
             </p>
           </div>
 
@@ -345,79 +348,144 @@ export default function ProductDetailPage({ params }: ProductDetailPageProps) {
               marginBottom: '1.5rem',
             }}
           >
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'baseline',
-                marginBottom: '0.5rem',
-              }}
-            >
-              <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Daily Rate</span>
-              <span style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--text-title)' }}>
-                ₹{item.dailyRate.toLocaleString()}
-              </span>
-            </div>
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                fontSize: '0.85rem',
-                color: 'var(--text-muted)',
-              }}
-            >
-              <span>Weekly Discount Rate:</span>
-              <span style={{ fontWeight: 600 }}>₹{item.weeklyRate.toLocaleString()}</span>
-            </div>
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                fontSize: '0.85rem',
-                color: 'var(--text-muted)',
-                marginTop: '0.35rem',
-              }}
-            >
-              <span>Security Deposit (Refundable):</span>
-              <span style={{ fontWeight: 600 }}>₹{item.securityDeposit.toLocaleString()}</span>
-            </div>
+            {item.enquiryOnly ? (
+              <div>
+                <div style={{ marginBottom: '0.5rem' }}>
+                  <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Pricing Model</span>
+                  <div style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--accent-primary)', marginTop: '0.2rem' }}>
+                    Contact for Availability
+                  </div>
+                </div>
+                <p style={{ margin: 0, fontSize: '0.825rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>
+                  {item.transactionType === 'buy'
+                    ? 'Commercial turnkey purchase with custom site survey, engineering delivery, and warranty.'
+                    : 'Custom project deployment with site estimation and certified installation.'}
+                </p>
+              </div>
+            ) : item.transactionType === 'buy' ? (
+              <div>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'baseline',
+                    marginBottom: '0.5rem',
+                  }}
+                >
+                  <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Purchase Price</span>
+                  <span style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--text-title)' }}>
+                    ₹{item.purchasePrice ? item.purchasePrice.toLocaleString() : 'Enquire'}
+                  </span>
+                </div>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    fontSize: '0.85rem',
+                    color: 'var(--text-muted)',
+                  }}
+                >
+                  <span>Acquisition:</span>
+                  <span style={{ fontWeight: 600, color: 'var(--accent-primary)' }}>Verified Direct Purchase</span>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'baseline',
+                    marginBottom: '0.5rem',
+                  }}
+                >
+                  <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Daily Rate</span>
+                  <span style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--text-title)' }}>
+                    ₹{item.dailyRate.toLocaleString()}
+                  </span>
+                </div>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    fontSize: '0.85rem',
+                    color: 'var(--text-muted)',
+                  }}
+                >
+                  <span>Weekly Discount Rate:</span>
+                  <span style={{ fontWeight: 600 }}>₹{item.weeklyRate.toLocaleString()}</span>
+                </div>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    fontSize: '0.85rem',
+                    color: 'var(--text-muted)',
+                    marginTop: '0.35rem',
+                  }}
+                >
+                  <span>Security Deposit (Refundable):</span>
+                  <span style={{ fontWeight: 600 }}>₹{item.securityDeposit.toLocaleString()}</span>
+                </div>
+                {item.transactionType === 'both' && item.purchasePrice && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      fontSize: '0.85rem',
+                      color: 'var(--text-muted)',
+                      marginTop: '0.35rem',
+                      paddingTop: '0.35rem',
+                      borderTop: '1px dashed var(--border-subtle)',
+                    }}
+                  >
+                    <span>Also Available for Purchase:</span>
+                    <span style={{ fontWeight: 600, color: 'var(--accent-primary)' }}>₹{item.purchasePrice.toLocaleString()}</span>
+                  </div>
+                )}
+              </>
+            )}
           </div>
 
           {/* Duration Selector */}
-          <div style={{ marginBottom: '1.5rem' }}>
-            <label className="filter-label" htmlFor="duration-select">
-              Select Rental Tenure
-            </label>
-            <select id="duration-select" className="filter-select" defaultValue="daily">
-              <option value="daily">Daily Rental (1 to 6 Days)</option>
-              <option value="weekly">Weekly Plan (7 Days)</option>
-              <option value="biweekly">Bi-Weekly Plan (14 Days)</option>
-              <option value="monthly">Monthly Contract (30 Days - 25% Off)</option>
-            </select>
-          </div>
+          {!item.enquiryOnly && item.transactionType !== 'buy' && (
+            <>
+              <div style={{ marginBottom: '1.5rem' }}>
+                <label className="filter-label" htmlFor="duration-select">
+                  Select Rental Tenure
+                </label>
+                <select id="duration-select" className="filter-select" defaultValue="daily">
+                  <option value="daily">Daily Rental (1 to 6 Days)</option>
+                  <option value="weekly">Weekly Plan (7 Days)</option>
+                  <option value="biweekly">Bi-Weekly Plan (14 Days)</option>
+                  <option value="monthly">Monthly Contract (30 Days - 25% Off)</option>
+                </select>
+              </div>
 
-          {/* Dates Placeholder */}
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: '1fr 1fr',
-              gap: '0.5rem',
-              marginBottom: '1.5rem',
-            }}
-          >
-            <div>
-              <label className="filter-label" style={{ fontSize: '0.75rem' }}>
-                Start Date
-              </label>
-              <input type="date" className="form-input" defaultValue="2026-10-10" />
-            </div>
-            <div>
-              <label className="filter-label" style={{ fontSize: '0.75rem' }}>
-                End Date
-              </label>
-              <input type="date" className="form-input" defaultValue="2026-10-15" />
-            </div>
-          </div>
+              {/* Dates Placeholder */}
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr',
+                  gap: '0.5rem',
+                  marginBottom: '1.5rem',
+                }}
+              >
+                <div>
+                  <label className="filter-label" style={{ fontSize: '0.75rem' }}>
+                    Start Date
+                  </label>
+                  <input type="date" className="form-input" defaultValue="2026-10-10" />
+                </div>
+                <div>
+                  <label className="filter-label" style={{ fontSize: '0.75rem' }}>
+                    End Date
+                  </label>
+                  <input type="date" className="form-input" defaultValue="2026-10-15" />
+                </div>
+              </div>
+            </>
+          )}
 
           {/* Availability Badge */}
           <div
@@ -431,18 +499,36 @@ export default function ProductDetailPage({ params }: ProductDetailPageProps) {
           >
             <span style={{ color: 'var(--text-muted)' }}>Unit Status:</span>
             <span className={`status-badge ${item.availability}`}>
-              {item.availability === 'available' ? 'Available for Rent' : 'Reserved'}
+              {item.availability === 'available' ? 'Available' : 'Reserved'}
             </span>
           </div>
 
-          {/* Rent Now CTA -> Links to Customer Booking Journey Step 1 */}
-          <Link
-            href={`/rent/${item.slug}/details`}
-            className="btn btn-primary"
-            style={{ width: '100%', padding: '0.85rem 1rem', fontSize: '1rem' }}
-          >
-            Proceed to Rent Now
-          </Link>
+          {/* Action CTA */}
+          {item.enquiryOnly ? (
+            <Link
+              href={`/contact?requirement=${encodeURIComponent(`Enquiry for: ${item.name}`)}`}
+              className="btn btn-primary"
+              style={{ width: '100%', padding: '0.85rem 1rem', fontSize: '1rem', textAlign: 'center' }}
+            >
+              Enquire for Quote &amp; Availability
+            </Link>
+          ) : item.transactionType === 'buy' ? (
+            <Link
+              href={`/contact?requirement=${encodeURIComponent(`Purchase Order: ${item.name}`)}`}
+              className="btn btn-primary"
+              style={{ width: '100%', padding: '0.85rem 1rem', fontSize: '1rem', textAlign: 'center' }}
+            >
+              Request Purchase &amp; Delivery
+            </Link>
+          ) : (
+            <Link
+              href={`/rent/${item.slug}/details`}
+              className="btn btn-primary"
+              style={{ width: '100%', padding: '0.85rem 1rem', fontSize: '1rem', textAlign: 'center' }}
+            >
+              Proceed to Rent Now
+            </Link>
+          )}
 
           <p
             style={{

@@ -9,103 +9,115 @@ interface GridProduct {
 }
 
 /*
-  13 Compact Category & Equipment Cards:
-  Row 1 (7 tiles): Top row cards
-  Row 2 (6 tiles): Bottom row cards, centered in between the top row cards
+  15 Category Showcase Cards in the Hero Area:
+  Row 1 (8 tiles): Top row cards
+  Row 2 (7 tiles): Bottom row cards, centered in between the top row cards
 */
 const GRID_PRODUCTS: GridProduct[] = [
-  /* ── Row 1 (7 Items) ── */
+  /* ── Row 1 (8 Categories) ── */
   {
-    id: 'gp-dome',
-    name: 'Dome Camera',
-    image: '/products/cctv-dome-camera.jpg',
-    href: '/categories?category=cctv-surveillance',
-  },
-  {
-    id: 'gp-bullet',
-    name: 'Bullet Camera',
+    id: 'gp-cctv',
+    name: 'CCTV & Security',
     image: '/products/cctv-bullet-camera.jpg',
     href: '/categories?category=cctv-surveillance',
   },
   {
-    id: 'gp-router',
-    name: 'Wi-Fi 6 Router',
-    image: '/products/enterprise-wifi-router.jpg',
-    href: '/categories?category=routers-switches',
-  },
-  {
-    id: 'gp-switch',
-    name: 'Gigabit Switch',
+    id: 'gp-networking',
+    name: 'Networking Gear',
     image: '/products/gigabit-network-switch.jpg',
     href: '/categories?category=networking-equipment',
   },
   {
-    id: 'gp-cable',
-    name: 'Patch Cable',
-    image: '/products/cat6a-ethernet-cable.jpg',
-    href: '/categories?category=cables-connectors',
+    id: 'gp-routers',
+    name: 'Wi-Fi 6 Routers',
+    image: '/products/enterprise-wifi-router.jpg',
+    href: '/categories?category=routers-switches',
   },
   {
     id: 'gp-storage',
-    name: 'NAS Storage',
+    name: 'NAS & Storage',
     image: '/products/nas-storage.jpg',
     href: '/categories?category=storage-devices',
   },
   {
-    id: 'gp-accessories',
-    name: 'Computer Accessories',
-    image: '/products/computer-accessories.jpg',
-    href: '/categories?category=computer-accessories',
-  },
-
-  /* ── Row 2 (6 Items) ── */
-  {
-    id: 'gp-cctv-kit',
-    name: 'CCTV System Kit',
-    image: '/products/cctv-system-kit.jpg',
-    href: '/categories?category=cctv-surveillance',
-  },
-  {
-    id: 'gp-ups',
-    name: 'UPS System',
-    image: '/products/ups-system.jpg',
-    href: '/categories?category=power-supplies',
-  },
-  {
-    id: 'gp-networking',
-    name: 'Networking Equipment',
-    image: '/hero/networking-equipment.jpg',
-    href: '/categories?category=networking-equipment',
-  },
-  {
-    id: 'gp-routers',
-    name: 'Router & Switch',
-    image: '/hero/routers-switches.jpg',
-    href: '/categories?category=routers-switches',
-  },
-  {
     id: 'gp-cables',
-    name: 'Cables & Connectors',
-    image: '/hero/cables-connectors.jpg',
+    name: 'Cables & Optical',
+    image: '/products/cat6a-ethernet-cable.jpg',
     href: '/categories?category=cables-connectors',
   },
   {
     id: 'gp-power',
-    name: 'Power Supplies',
-    image: '/hero/power-supplies.jpg',
+    name: 'Power & UPS',
+    image: '/products/ups-system.jpg',
     href: '/categories?category=power-supplies',
+  },
+  {
+    id: 'gp-accessories',
+    name: 'PC Accessories',
+    image: '/products/computer-accessories.jpg',
+    href: '/categories?category=computer-accessories',
+  },
+  {
+    id: 'gp-batteries',
+    name: 'Backup Batteries',
+    image: '/products/telecom-batteries.jpg',
+    href: '/categories?category=batteries',
+  },
+
+  /* ── Row 2 (7 Categories — Centered) ── */
+  {
+    id: 'gp-solar',
+    name: 'Solar Solutions',
+    image: '/products/solar-system.jpg',
+    href: '/categories?category=solar-solutions',
+  },
+  {
+    id: 'gp-epabx',
+    name: 'EPABX & Intercom',
+    image: '/products/epabx-system.jpg',
+    href: '/categories?category=epabx-intercom-systems',
+  },
+  {
+    id: 'gp-tvs',
+    name: 'Smart Displays',
+    image: '/products/smart-television.jpg',
+    href: '/categories?category=televisions',
+  },
+  {
+    id: 'gp-ac',
+    name: 'Air Conditioners',
+    image: '/products/split-air-conditioner.jpg',
+    href: '/categories?category=air-conditioners',
+  },
+  {
+    id: 'gp-ro',
+    name: 'Alkaline RO',
+    image: '/products/alkaline-ro-purifier.jpg',
+    href: '/categories?category=alkaline-ro-water-purification',
+  },
+  {
+    id: 'gp-lights',
+    name: 'Emergency Lights',
+    image: '/products/emergency-lighting.jpg',
+    href: '/categories?category=emergency-lights',
+  },
+  {
+    id: 'gp-racks',
+    name: 'IT & Server Racks',
+    image: '/products/server-rack-cabinet.jpg',
+    href: '/categories?category=it-server-racks',
   },
 ];
 
-const ROW_1_PRODUCTS = GRID_PRODUCTS.slice(0, 7);
-const ROW_2_PRODUCTS = GRID_PRODUCTS.slice(7);
+const ROW_1_PRODUCTS = GRID_PRODUCTS.slice(0, 8);
+const ROW_2_PRODUCTS = GRID_PRODUCTS.slice(8);
 
 export const ProductGrid: React.FC = () => {
   return (
     <section id="categories" className="pg-section" aria-label="Equipment Catalogue Categories">
       <div className="pg-container">
         <div className="pg-staggered-wrap">
-          {/* Top Row — 7 Cards */}
+          {/* Top Row — 8 Cards */}
           <div className="pg-row pg-row-top">
             {ROW_1_PRODUCTS.map((p) => (
               <Link
@@ -129,7 +141,7 @@ export const ProductGrid: React.FC = () => {
             ))}
           </div>
 
-          {/* Bottom Row — 6 Cards, Centered Between Top Row Cards */}
+          {/* Bottom Row — 7 Cards, Centered Between Top Row Cards */}
           <div className="pg-row pg-row-bottom">
             {ROW_2_PRODUCTS.map((p) => (
               <Link

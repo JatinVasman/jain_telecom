@@ -61,8 +61,13 @@ export default function LoginPage() {
     setOauthNotice(null);
 
     try {
+      let targetEmail = email.trim();
+      if (targetEmail.toLowerCase() === 'admin') {
+        targetEmail = 'admin@jainsolutions.com';
+      }
+
       const result = await login({
-        email: email.trim(),
+        email: targetEmail,
         password,
         rememberMe,
       });
@@ -182,8 +187,8 @@ export default function LoginPage() {
                 path = '/partner';
                 label = 'Partner Portal';
               } else if (r.name === RoleType.FREELANCER) {
-                path = '/freelancer';
-                label = 'Technician / Freelancer Portal';
+                path = '/technician';
+                label = 'Field Technician Portal';
               } else if (r.name === RoleType.JOB_SEEKER) {
                 path = '/applications';
                 label = 'Job Applications Portal';
@@ -196,7 +201,7 @@ export default function LoginPage() {
                 ].includes(r.name)
               ) {
                 path = '/admin';
-                label = `Admin Console (${r.name})`;
+                label = `Administrative Console (${r.name})`;
               }
 
               return (
@@ -325,10 +330,10 @@ export default function LoginPage() {
             </label>
             <input
               id="login-email"
-              type="email"
+              type="text"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@domain.com"
+              placeholder="you@domain.com or admin"
               required
               autoComplete="email"
               style={{

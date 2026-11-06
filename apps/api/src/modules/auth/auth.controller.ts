@@ -94,6 +94,45 @@ export class AuthController {
   }
 
   @Public()
+  @Post('admin/login')
+  @HttpCode(HttpStatus.OK)
+  async adminLogin(
+    @Body() dto: LoginDto,
+    @Ip() ip: string,
+    @Headers('user-agent') userAgent: string,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const { response: authResult, rawSessionToken } = await this.authService.adminLogin(
+      dto,
+      ip,
+      userAgent,
+    );
+
+    if (authResult.accessToken) {
+      response.cookie('access_token', authResult.accessToken, {
+        httpOnly: true,
+        secure: this.isProd,
+        sameSite: 'lax',
+        path: '/',
+        maxAge: 15 * 60 * 1000, // 15 minutes
+      });
+
+      if (rawSessionToken) {
+        const days = dto.rememberMe ? 30 : 7;
+        response.cookie('session_token', rawSessionToken, {
+          httpOnly: true,
+          secure: this.isProd,
+          sameSite: 'lax',
+          path: '/',
+          maxAge: days * 24 * 60 * 60 * 1000,
+        });
+      }
+    }
+
+    return authResult;
+  }
+
+  @Public()
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   async logout(@Req() request: Request, @Res({ passthrough: true }) response: Response) {

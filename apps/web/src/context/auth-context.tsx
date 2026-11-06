@@ -15,6 +15,7 @@ interface AuthContextType {
   loading: boolean;
   isAuthenticated: boolean;
   login: (payload: LoginPayload) => Promise<{ requiresVerification: boolean; user?: AuthUser; redirectUrl?: string }>;
+  adminLogin: (payload: LoginPayload) => Promise<{ requiresVerification: boolean; user?: AuthUser; redirectUrl?: string }>;
   register: (payload: RegisterPayload) => Promise<{ requiresVerification: boolean; email: string; message: string }>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
@@ -54,7 +55,7 @@ export function getRoleLandingUrl(user?: AuthUser | null): string {
   if (partnerRole) return '/partner';
 
   const freelancerRole = user.roles.find((r) => r.name === RoleType.FREELANCER);
-  if (freelancerRole) return '/freelancer';
+  if (freelancerRole) return '/technician';
 
   const jobSeekerRole = user.roles.find((r) => r.name === RoleType.JOB_SEEKER);
   if (jobSeekerRole) return '/applications';
@@ -112,6 +113,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const adminLogin = async (payload: LoginPayload) => {
+    setLoading(true);
+    try {
+      const result = await authService.adminLogin(payload);
+      setUser(result.user);
+      return {
+        requiresVerification: false,
+        user: result.user,
+        redirectUrl: '/admin',
+      };
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const register = async (payload: RegisterPayload) => {
     setLoading(true);
     try {
@@ -159,6 +175,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       loading,
       isAuthenticated,
       login,
+      adminLogin,
       register,
       logout,
       refreshUser,

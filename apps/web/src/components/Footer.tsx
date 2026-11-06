@@ -21,7 +21,7 @@ export const Footer: React.FC = () => {
           <div className="footer-col">
             <h5>Categories</h5>
             <ul>
-              {HERO_CATEGORIES.map((cat) => (
+              {HERO_CATEGORIES.slice(0, 8).map((cat) => (
                 <li key={cat.id}>
                   <Link href={`/categories?category=${cat.slug}`}>
                     {cat.name}
@@ -29,7 +29,9 @@ export const Footer: React.FC = () => {
                 </li>
               ))}
               <li>
-                <Link href="/categories">All Categories</Link>
+                <Link href="/categories" style={{ fontWeight: 600, color: 'var(--accent-primary)' }}>
+                  View All {HERO_CATEGORIES.length} Categories &rarr;
+                </Link>
               </li>
             </ul>
           </div>
@@ -38,19 +40,19 @@ export const Footer: React.FC = () => {
             <h5>Company</h5>
             <ul>
               <li>
-                <Link href="/about">About Us</Link>
+                <Link href="/companies">Manufacturers &amp; Brands</Link>
               </li>
               <li>
                 <Link href="/contact">Contact Support</Link>
               </li>
               <li>
-                <Link href="/locations">Locations & Hubs</Link>
+                <Link href="/locations">Locations &amp; Hubs</Link>
               </li>
               <li>
-                <Link href="/careers">Careers & Jobs</Link>
+                <Link href="/careers">Careers &amp; Jobs</Link>
               </li>
               <li>
-                <Link href="/faq">Help & FAQ</Link>
+                <Link href="/faq">Help &amp; FAQ</Link>
               </li>
             </ul>
           </div>
