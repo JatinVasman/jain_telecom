@@ -22,6 +22,23 @@ export const Header: React.FC = () => {
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const mobileSearchInputRef = useRef<HTMLInputElement>(null);
+  const prevPathnameRef = useRef(pathname);
+
+  // Clear search bar when navigating to the home page
+  useEffect(() => {
+    if (pathname === '/' && prevPathnameRef.current !== '/') {
+      setSearchTerm('');
+      setIsSearchOpen(false);
+      setShowMobileSearch(false);
+    }
+    prevPathnameRef.current = pathname;
+  }, [pathname]);
+
+  const handleHomeClick = () => {
+    setSearchTerm('');
+    setIsSearchOpen(false);
+    setShowMobileSearch(false);
+  };
 
   useEffect(() => {
     const handleScroll = () => {
@@ -102,7 +119,11 @@ export const Header: React.FC = () => {
         <nav className="nav-left-zone" aria-label="Primary Navigation">
           <ul className="nav-links">
             <li>
-              <Link href="/" className={`nav-link ${pathname === '/' ? 'active' : ''}`}>
+              <Link
+                href="/"
+                className={`nav-link ${pathname === '/' ? 'active' : ''}`}
+                onClick={handleHomeClick}
+              >
                 Home
               </Link>
             </li>
@@ -138,7 +159,12 @@ export const Header: React.FC = () => {
 
         {/* ZONE 2: CENTER LOGO */}
         <div className="nav-center-zone">
-          <Link href="/" className="nav-center-logo" aria-label="Jain Solutions Home">
+          <Link
+            href="/"
+            className="nav-center-logo"
+            aria-label="Jain Solutions Home"
+            onClick={handleHomeClick}
+          >
             <Image
               src={'/logo.png'}
               alt="Jain Solutions Logo"
@@ -422,7 +448,10 @@ export const Header: React.FC = () => {
               <Link
                 href="/"
                 className={`nav-mobile-link ${pathname === '/' ? 'active' : ''}`}
-                onClick={() => setMobileMenuOpen(false)}
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  handleHomeClick();
+                }}
               >
                 <span>Home</span>
                 <span className="mobile-link-arrow">→</span>
@@ -470,7 +499,6 @@ export const Header: React.FC = () => {
             </div>
 
             <div className="nav-mobile-divider" />
-
             <div className="nav-mobile-actions-list">
               <form
                 className="nav-mobile-drawer-search-form"
