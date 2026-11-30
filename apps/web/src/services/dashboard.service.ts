@@ -22,36 +22,14 @@ import {
   AccountStatus,
   ApprovalStatus,
   RoleType,
+  EnquiryItem,
+  EnquiryStatus,
 } from '@rental-platform/types';
+import { request } from '../lib/http';
 
 class DashboardService {
-  private baseUrl = '/api/v1';
-
-  private async request<T>(path: string, options: RequestInit = {}): Promise<T> {
-    const url = `${this.baseUrl}${path}`;
-    const headers = {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    };
-
-    const response = await fetch(url, {
-      ...options,
-      headers,
-      credentials: 'include',
-    });
-
-    const data = await response.json().catch(() => ({}));
-
-    if (!response.ok) {
-      const message =
-        data?.message || data?.error || `Request failed with status ${response.status}`;
-      const error = new Error(Array.isArray(message) ? message.join('. ') : message);
-      (error as any).status = response.status;
-      (error as any).data = data;
-      throw error;
-    }
-
-    return data as T;
+  private request<T>(path: string, options: RequestInit = {}): Promise<T> {
+    return request<T>(path, options);
   }
 
   // ==========================================
@@ -284,6 +262,17 @@ class DashboardService {
 
   async getAdminTasks(): Promise<TechnicianTaskItem[]> {
     return this.request<TechnicianTaskItem[]>('/admin/tasks');
+  }
+
+  async getAdminEnquiries(): Promise<EnquiryItem[]> {
+    return this.request<EnquiryItem[]>('/admin/enquiries');
+  }
+
+  async updateEnquiryStatus(id: string, status: EnquiryStatus): Promise<EnquiryItem> {
+    return this.request<EnquiryItem>(`/admin/enquiries/${encodeURIComponent(id)}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    });
   }
 
   async getAdminAuditLogs(): Promise<AdminAuditLogItem[]> {

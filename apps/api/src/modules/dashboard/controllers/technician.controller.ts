@@ -13,7 +13,8 @@ import { AuthGuard } from '../../auth/guards/auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { DashboardService } from '../dashboard.service';
-import { RoleType, TechnicianTaskStatus } from '@rental-platform/types';
+import { RoleType } from '@rental-platform/types';
+import { UpdateTaskStatusDto, UploadTaskProofDto } from '../dto/dashboard.dto';
 
 @Controller('technician')
 @UseGuards(AuthGuard, RolesGuard)
@@ -34,13 +35,7 @@ export class TechnicianDashboardController {
   @Patch('tasks/:id/status')
   async updateStatus(
     @Param('id') taskId: string,
-    @Body()
-    body: {
-      status: TechnicianTaskStatus;
-      serviceNotes?: string;
-      damageReported?: boolean;
-      damageNotes?: string;
-    },
+    @Body() body: UpdateTaskStatusDto,
   ) {
     return this.dashboardService.updateTechnicianTaskStatus(
       taskId,
@@ -55,7 +50,7 @@ export class TechnicianDashboardController {
   @HttpCode(HttpStatus.OK)
   async uploadProof(
     @Param('id') taskId: string,
-    @Body() body: { type: 'before' | 'after'; imageUrl: string },
+    @Body() body: UploadTaskProofDto,
   ) {
     return this.dashboardService.uploadTaskProof(taskId, body.type, body.imageUrl);
   }

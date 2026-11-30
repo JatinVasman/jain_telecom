@@ -12,9 +12,9 @@ import {
   HttpStatus,
   Ip,
   Headers,
-  Query,
+  UnauthorizedException,
 } from '@nestjs/common';
-import { Request, Response } from 'express';
+import { CookieOptions, Request, Response } from 'express';
 import { ConfigService } from '@nestjs/config';
 import { AuthService } from './auth.service';
 import { AuthGuard } from './guards/auth.guard';
@@ -27,7 +27,13 @@ import { ResendVerificationDto } from './dto/resend-verification.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { RateLimit } from '../../common/rate-limit/rate-limit';
 import { AuthUser } from '@rental-platform/types';
+
+const FIFTEEN_MINUTES = 15 * 60;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+type AuthenticatedRequest = Request & { sessionId?: string };
 
 @Controller('auth')
 @UseGuards(AuthGuard)
@@ -41,9 +47,42 @@ export class AuthController {
     this.isProd = this.configService.get<string>('nodeEnv') === 'production';
   }
 
+  private cookieOptions(maxAge?: number): CookieOptions {
+    return {
+      httpOnly: true,
+      secure: this.isProd,
+      sameSite: 'lax',
+      path: '/',
+      domain: this.configService.get<string>('auth.cookieDomain'),
+      ...(maxAge === undefined ? {} : { maxAge }),
+    };
+  }
+
+  private setAuthCookies(
+    response: Response,
+    accessToken: string,
+    rawSessionToken?: string,
+    rememberMe?: boolean,
+  ): void {
+    response.cookie('access_token', accessToken, this.cookieOptions(FIFTEEN_MINUTES * 1000));
+    if (rawSessionToken) {
+      response.cookie(
+        'session_token',
+        rawSessionToken,
+        this.cookieOptions((rememberMe ? 30 : 7) * DAY_MS),
+      );
+    }
+  }
+
+  private clearAuthCookies(response: Response): void {
+    response.clearCookie('access_token', this.cookieOptions());
+    response.clearCookie('session_token', this.cookieOptions());
+  }
+
   @Public()
   @Post('register')
   @HttpCode(HttpStatus.CREATED)
+  @RateLimit(10, FIFTEEN_MINUTES)
   async register(
     @Body() dto: RegisterDto,
     @Ip() ip: string,
@@ -55,6 +94,7 @@ export class AuthController {
   @Public()
   @Post('login')
   @HttpCode(HttpStatus.OK)
+  @RateLimit(30, 60)
   async login(
     @Body() dto: LoginDto,
     @Ip() ip: string,
@@ -67,27 +107,9 @@ export class AuthController {
       userAgent,
     );
 
-    // If verification is still pending, do not issue full session cookie
-    if (!authResult.requiresVerification && authResult.accessToken) {
-      // Set secure HttpOnly cookies
-      response.cookie('access_token', authResult.accessToken, {
-        httpOnly: true,
-        secure: this.isProd,
-        sameSite: 'lax',
-        path: '/',
-        maxAge: 15 * 60 * 1000, // 15 minutes
-      });
-
-      if (rawSessionToken) {
-        const days = dto.rememberMe ? 30 : 7;
-        response.cookie('session_token', rawSessionToken, {
-          httpOnly: true,
-          secure: this.isProd,
-          sameSite: 'lax',
-          path: '/',
-          maxAge: days * 24 * 60 * 60 * 1000,
-        });
-      }
+    // If verification is still pending, no session is issued
+    if (authResult.accessToken) {
+      this.setAuthCookies(response, authResult.accessToken, rawSessionToken, dto.rememberMe);
     }
 
     return authResult;
@@ -96,6 +118,7 @@ export class AuthController {
   @Public()
   @Post('admin/login')
   @HttpCode(HttpStatus.OK)
+  @RateLimit(20, 60)
   async adminLogin(
     @Body() dto: LoginDto,
     @Ip() ip: string,
@@ -108,26 +131,7 @@ export class AuthController {
       userAgent,
     );
 
-    if (authResult.accessToken) {
-      response.cookie('access_token', authResult.accessToken, {
-        httpOnly: true,
-        secure: this.isProd,
-        sameSite: 'lax',
-        path: '/',
-        maxAge: 15 * 60 * 1000, // 15 minutes
-      });
-
-      if (rawSessionToken) {
-        const days = dto.rememberMe ? 30 : 7;
-        response.cookie('session_token', rawSessionToken, {
-          httpOnly: true,
-          secure: this.isProd,
-          sameSite: 'lax',
-          path: '/',
-          maxAge: days * 24 * 60 * 60 * 1000,
-        });
-      }
-    }
+    this.setAuthCookies(response, authResult.accessToken, rawSessionToken, dto.rememberMe);
 
     return authResult;
   }
@@ -139,11 +143,29 @@ export class AuthController {
     const rawSessionToken = request.cookies?.session_token;
     await this.authService.logout(rawSessionToken);
 
-    // Invalidate cookies
-    response.clearCookie('access_token', { path: '/' });
-    response.clearCookie('session_token', { path: '/' });
+    this.clearAuthCookies(response);
 
     return { message: 'Logged out successfully' };
+  }
+
+  /**
+   * Issue a new access token from the long-lived HttpOnly session cookie
+   */
+  @Public()
+  @Post('refresh')
+  @HttpCode(HttpStatus.OK)
+  @RateLimit(60, 60)
+  async refresh(@Req() request: Request, @Res({ passthrough: true }) response: Response) {
+    try {
+      const { user, accessToken } = await this.authService.refreshSession(
+        request.cookies?.session_token,
+      );
+      this.setAuthCookies(response, accessToken);
+      return { user };
+    } catch (err: unknown) {
+      if (err instanceof UnauthorizedException) this.clearAuthCookies(response);
+      throw err;
+    }
   }
 
   @Get('me')
@@ -154,6 +176,7 @@ export class AuthController {
   @Public()
   @Post('verify-email')
   @HttpCode(HttpStatus.OK)
+  @RateLimit(20, FIFTEEN_MINUTES)
   async verifyEmail(@Body() dto: VerifyEmailDto, @Ip() ip: string) {
     return this.authService.verifyEmail(dto.token, ip);
   }
@@ -161,6 +184,7 @@ export class AuthController {
   @Public()
   @Post('resend-verification')
   @HttpCode(HttpStatus.OK)
+  @RateLimit(5, FIFTEEN_MINUTES)
   async resendVerification(@Body() dto: ResendVerificationDto, @Ip() ip: string) {
     return this.authService.resendVerification(dto.email, ip);
   }
@@ -168,6 +192,7 @@ export class AuthController {
   @Public()
   @Post('forgot-password')
   @HttpCode(HttpStatus.OK)
+  @RateLimit(5, FIFTEEN_MINUTES)
   async forgotPassword(@Body() dto: ForgotPasswordDto, @Ip() ip: string) {
     return this.authService.forgotPassword(dto.email, ip);
   }
@@ -175,27 +200,31 @@ export class AuthController {
   @Public()
   @Post('reset-password')
   @HttpCode(HttpStatus.OK)
+  @RateLimit(10, FIFTEEN_MINUTES)
   async resetPassword(@Body() dto: ResetPasswordDto, @Ip() ip: string) {
     return this.authService.resetPassword(dto.token, dto.newPassword, dto.confirmPassword, ip);
   }
 
   @Post('change-password')
   @HttpCode(HttpStatus.OK)
+  @RateLimit(10, FIFTEEN_MINUTES)
   async changePassword(
     @CurrentUser('id') userId: string,
     @Body() dto: ChangePasswordDto,
+    @Req() request: AuthenticatedRequest,
   ) {
     return this.authService.changePassword(
       userId,
       dto.currentPassword,
       dto.newPassword,
       dto.confirmPassword,
+      request.sessionId,
     );
   }
 
   @Get('sessions')
-  async getSessions(@CurrentUser('id') userId: string) {
-    const sessions = await this.authService.getUserSessions(userId);
+  async getSessions(@CurrentUser('id') userId: string, @Req() request: AuthenticatedRequest) {
+    const sessions = await this.authService.getUserSessions(userId, request.sessionId);
     return { sessions };
   }
 
@@ -210,50 +239,13 @@ export class AuthController {
   }
 
   /**
-   * Google OAuth Entrypoint
-   * If credentials are not configured, returns clear unconfigured status per specification
+   * Google OAuth is not implemented yet. The web app hides the button; a direct visit returns
+   * to the login page with an explanation instead of starting a flow that cannot finish.
    */
   @Public()
-  @Get('google')
-  async googleAuth(
-    @Query('role') role: string | undefined,
-    @Res() response: Response,
-  ) {
-    const clientId = this.configService.get<string>('auth.googleClientId');
-    const callbackUrl = this.configService.get<string>('auth.googleCallbackUrl');
-
-    if (!clientId) {
-      return response.status(HttpStatus.SERVICE_UNAVAILABLE).json({
-        statusCode: HttpStatus.SERVICE_UNAVAILABLE,
-        error: 'Service Unavailable',
-        message:
-          'Google OAuth authentication is not configured in this environment. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET environment variables to activate social authentication.',
-      });
-    }
-
-    // Embed role into state parameter to preserve user type through OAuth redirect
-    const state = Buffer.from(JSON.stringify({ role: role || 'CUSTOMER' })).toString('base64');
-    const redirectUrl = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(callbackUrl || '')}&response_type=code&scope=openid%20email%20profile&access_type=offline&prompt=consent&state=${encodeURIComponent(state)}`;
-    return response.redirect(redirectUrl);
-  }
-
-  @Public()
-  @Get('google/callback')
-  async googleAuthCallback(@Req() request: Request, @Res() response: Response) {
-    const clientId = this.configService.get<string>('auth.googleClientId');
-    const clientSecret = this.configService.get<string>('auth.googleClientSecret');
+  @Get(['google', 'google/callback'])
+  googleAuth(@Res() response: Response) {
     const webUrl = this.configService.get<string>('webUrl', 'http://localhost:3000');
-
-    if (!clientId || !clientSecret) {
-      return response.redirect(`${webUrl}/login?error=oauth_unconfigured`);
-    }
-
-    const code = request.query.code as string;
-    if (!code) {
-      return response.redirect(`${webUrl}/login?error=oauth_denied`);
-    }
-
-    // Clean OAuth validation flow handler
-    return response.redirect(`${webUrl}/login?status=oauth_pending`);
+    return response.redirect(`${webUrl}/login?error=oauth_unconfigured`);
   }
 }

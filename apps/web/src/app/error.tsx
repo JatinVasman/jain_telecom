@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import Link from 'next/link';
 
 export default function ErrorBoundary({
   error,
@@ -14,25 +15,18 @@ export default function ErrorBoundary({
   }, [error]);
 
   return (
-    <div className="container" style={{ textAlign: 'center', padding: '4rem 1rem' }}>
-      <h2 style={{ fontSize: '1.75rem', marginBottom: '1rem', color: '#f87171' }}>
-        An Error Occurred
-      </h2>
-      <p style={{ color: '#94a3b8', marginBottom: '1.5rem' }}>{error.message}</p>
-      <button
-        type="button"
-        onClick={() => reset()}
-        style={{
-          background: '#2563eb',
-          color: '#fff',
-          border: 'none',
-          padding: '0.5rem 1rem',
-          borderRadius: '0.375rem',
-          cursor: 'pointer',
-        }}
-      >
-        Retry
-      </button>
+    <div className="status-page" role="alert">
+      <h1>Something went wrong</h1>
+      <p>An unexpected error occurred. Please try again, or contact us if it keeps happening.</p>
+      {error.digest && <p className="status-page-ref">Reference: {error.digest}</p>}
+      <div className="status-page-actions">
+        <button type="button" className="btn btn-primary" onClick={() => reset()}>
+          Try again
+        </button>
+        <Link href="/contact" className="btn btn-outline">
+          Contact us
+        </Link>
+      </div>
     </div>
   );
 }

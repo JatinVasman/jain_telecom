@@ -6,21 +6,30 @@
  *   npx ts-node src/scripts/provision-admin.ts <email> <password> <name> [ROLE] [phone]
  *
  * Example:
- *   npx ts-node src/scripts/provision-admin.ts ops@jainsolutions.com OpsAdmin2026! "Operations Lead" OPERATIONS
+ *   npx ts-node src/scripts/provision-admin.ts ops@example.com "<strong-password>" "Operations Lead" OPERATIONS
  */
 
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from '../app.module';
+import { PrismaService } from '../database/prisma.service';
 import { AuthService } from '../modules/auth/auth.service';
 import { RoleType } from '@rental-platform/types';
 
 async function main() {
   const args = process.argv.slice(2);
-  const email = args[0] || process.env.ADMIN_EMAIL || 'admin@jainsolutions.com';
-  const password = args[1] || process.env.ADMIN_PASSWORD || 'Admin@JainSolutions2026!';
+  const email = args[0] || process.env.ADMIN_EMAIL;
+  const password = args[1] || process.env.ADMIN_PASSWORD;
+
+  if (!email || !password || password.length < 12) {
+    console.error(
+      'Provide an email and a password of at least 12 characters (arguments or ADMIN_EMAIL / ADMIN_PASSWORD).',
+    );
+    process.exit(1);
+  }
+
   const name = args[2] || process.env.ADMIN_NAME || 'Platform Super Administrator';
   const roleArg = (args[3] || process.env.ADMIN_ROLE || 'SUPER_ADMIN') as RoleType;
-  const phone = args[4] || process.env.ADMIN_PHONE || '+91 99999 00000';
+  const phone = args[4] || process.env.ADMIN_PHONE;
 
   console.log(`\n======================================================`);
   console.log(` JAIN SOLUTIONS — SECURE ADMIN PROVISIONING UTILITY   `);
@@ -34,6 +43,9 @@ async function main() {
   });
 
   try {
+    if (!(await app.get(PrismaService).isHealthy())) {
+      throw new Error('The database is not reachable. Check DATABASE_URL and try again.');
+    }
     const authService = app.get(AuthService);
     const result = await authService.provisionAdminUser({
       email,

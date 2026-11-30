@@ -23,7 +23,8 @@ import {
 
 export default function JobSeekerDashboardPage() {
   const router = useRouter();
-  const { user, isAuthenticated, loading } = useAuth();
+  const { user, isAuthenticated, loading, hasRole, isRoleApproved, getRoleLandingUrl } = useAuth();
+  const canAccess = hasRole(RoleType.JOB_SEEKER) || isRoleApproved(RoleType.SUPER_ADMIN);
 
   const [activeTab, setActiveTab] = useState('overview');
   const [dataLoading, setDataLoading] = useState(true);
@@ -70,12 +71,14 @@ export default function JobSeekerDashboardPage() {
   useEffect(() => {
     if (!loading) {
       if (!isAuthenticated) {
-        router.push('/login');
+        router.replace('/login');
+      } else if (!canAccess) {
+        router.replace(getRoleLandingUrl(user));
       } else {
         loadJobSeekerData();
       }
     }
-  }, [loading, isAuthenticated, router, loadJobSeekerData]);
+  }, [loading, isAuthenticated, canAccess, user, router, getRoleLandingUrl, loadJobSeekerData]);
 
   if (loading || dataLoading) {
     return (

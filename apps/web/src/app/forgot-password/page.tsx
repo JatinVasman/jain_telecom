@@ -24,8 +24,8 @@ export default function ForgotPasswordPage() {
       await authService.forgotPassword(email.trim());
       setSubmitted(true);
     } catch (err: any) {
-      // Still show success or safe message to protect against account enumeration
-      setSubmitted(true);
+      // The API never reveals whether an account exists, so its errors are safe to show
+      setErrorMessage(err?.message || 'Something went wrong. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -43,7 +43,7 @@ export default function ForgotPasswordPage() {
       <div
         className="card"
         style={{
-          padding: '2.5rem',
+          padding: 'clamp(1.25rem, 5vw, 2.5rem)',
           borderRadius: 'var(--radius-lg)',
           boxShadow: 'var(--shadow-md)',
           border: '1px solid var(--border-light)',

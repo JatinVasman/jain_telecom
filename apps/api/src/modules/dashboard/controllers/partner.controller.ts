@@ -11,7 +11,9 @@ import { AuthGuard } from '../../auth/guards/auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { DashboardService } from '../dashboard.service';
-import { RoleType } from '@rental-platform/types';
+import { AuthUser, RoleType } from '@rental-platform/types';
+import { CurrentUser } from '../../auth/decorators/current-user.decorator';
+import { SubmitReferralDto } from '../dto/dashboard.dto';
 
 @Controller('partner')
 @UseGuards(AuthGuard, RolesGuard)
@@ -20,18 +22,18 @@ export class PartnerDashboardController {
   constructor(private readonly dashboardService: DashboardService) {}
 
   @Get('dashboard')
-  async getDashboard() {
-    return this.dashboardService.getPartnerDashboard();
+  async getDashboard(@CurrentUser() user: AuthUser) {
+    return this.dashboardService.getPartnerDashboard(user.id);
   }
 
   @Get('referrals')
-  async getReferrals() {
-    return this.dashboardService.getPartnerReferrals();
+  async getReferrals(@CurrentUser() user: AuthUser) {
+    return this.dashboardService.getPartnerReferrals(user.id);
   }
 
   @Post('referrals')
   @HttpCode(HttpStatus.CREATED)
-  async submitReferral(@Body() body: any) {
-    return this.dashboardService.submitPartnerReferral(body);
+  async submitReferral(@CurrentUser() user: AuthUser, @Body() body: SubmitReferralDto) {
+    return this.dashboardService.submitPartnerReferral(body, user.id);
   }
 }

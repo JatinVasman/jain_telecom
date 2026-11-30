@@ -34,7 +34,7 @@ Shared packages (`packages/*`) ensure shared TypeScript contracts, unified valid
 
 ## 2. Technology Stack
 
-- **Frontend**: Next.js 14, React 18, TypeScript (Strict), App Router
+- **Frontend**: Next.js 15, React 19, TypeScript (Strict), App Router
 - **Backend**: NestJS 10, TypeScript (Strict), REST architecture
 - **Database & ORM**: PostgreSQL 16, Prisma 5
 - **Infrastructure**: Docker Compose (PostgreSQL & Redis)

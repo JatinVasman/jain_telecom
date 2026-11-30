@@ -4,8 +4,19 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
-import { FEATURED_PRODUCTS } from '../lib/mock-data';
+import { HERO_CATEGORIES } from '../lib/mock-data';
+import { ALL_COMPANIES, getCategoryDisplayName } from '../lib/brand-data';
 import { useAuth } from '../context/auth-context';
+
+interface SearchSuggestion {
+  id: string;
+  label: string;
+  subtitle: string;
+  kind: 'Category' | 'Subcategory' | 'Brand';
+  href: string;
+  image?: string;
+  initials?: string;
+}
 
 export const Header: React.FC = () => {
   const pathname = usePathname();
@@ -17,6 +28,7 @@ export const Header: React.FC = () => {
   // Search state
   const [searchTerm, setSearchTerm] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [activeResultIndex, setActiveResultIndex] = useState(-1);
   const [showMobileSearch, setShowMobileSearch] = useState(false);
 
   const searchContainerRef = useRef<HTMLDivElement>(null);
@@ -29,14 +41,17 @@ export const Header: React.FC = () => {
     if (pathname === '/' && prevPathnameRef.current !== '/') {
       setSearchTerm('');
       setIsSearchOpen(false);
+      setActiveResultIndex(-1);
       setShowMobileSearch(false);
     }
     prevPathnameRef.current = pathname;
+    setMobileMenuOpen(false);
   }, [pathname]);
 
   const handleHomeClick = () => {
     setSearchTerm('');
     setIsSearchOpen(false);
+    setActiveResultIndex(-1);
     setShowMobileSearch(false);
   };
 
@@ -56,6 +71,7 @@ export const Header: React.FC = () => {
         !searchContainerRef.current.contains(e.target as Node)
       ) {
         setIsSearchOpen(false);
+        setActiveResultIndex(-1);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -68,6 +84,7 @@ export const Header: React.FC = () => {
       if (e.key === 'Escape') {
         setMobileMenuOpen(false);
         setIsSearchOpen(false);
+        setActiveResultIndex(-1);
         setShowMobileSearch(false);
       }
     };
@@ -75,40 +92,112 @@ export const Header: React.FC = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // Instant live search autocomplete
-  const liveResults = useMemo(() => {
+  // Live suggestions across categories, subcategories, and manufacturers
+  const liveResults = useMemo<SearchSuggestion[]>(() => {
     const query = searchTerm.trim().toLowerCase();
     if (!query) return [];
-    return FEATURED_PRODUCTS.filter(
-      (p) =>
-        p.name.toLowerCase().includes(query) ||
-        p.category.toLowerCase().includes(query) ||
-        (p.brand && p.brand.toLowerCase().includes(query)) ||
-        p.description.toLowerCase().includes(query)
-    ).slice(0, 5);
+
+    const suggestions: SearchSuggestion[] = [];
+
+    for (const cat of HERO_CATEGORIES) {
+      const catMatches =
+        cat.name.toLowerCase().includes(query) ||
+        (cat.shortName && cat.shortName.toLowerCase().includes(query)) ||
+        (cat.descriptor && cat.descriptor.toLowerCase().includes(query)) ||
+        cat.description.toLowerCase().includes(query);
+
+      if (catMatches) {
+        suggestions.push({
+          id: `cat-${cat.id}`,
+          label: cat.name,
+          subtitle: cat.descriptor || 'Equipment Category',
+          kind: 'Category',
+          href: `/categories?category=${cat.slug}`,
+          image: cat.image,
+        });
+      }
+
+      if (cat.subcategories) {
+        for (const sub of cat.subcategories) {
+          if (sub.toLowerCase().includes(query)) {
+            suggestions.push({
+              id: `sub-${cat.id}-${sub}`,
+              label: sub,
+              subtitle: cat.shortName || cat.name,
+              kind: 'Subcategory',
+              href: `/categories?category=${cat.slug}&subcategory=${encodeURIComponent(sub)}`,
+              image: cat.image,
+            });
+          }
+        }
+      }
+    }
+
+    for (const company of ALL_COMPANIES) {
+      const brandMatches =
+        company.name.toLowerCase().includes(query) ||
+        (company.productTypes && company.productTypes.some((pt) => pt.toLowerCase().includes(query))) ||
+        company.description.toLowerCase().includes(query);
+
+      if (brandMatches) {
+        const clean = company.name.replace(/[^a-zA-Z0-9 ]/g, '').trim().split(/\s+/);
+        const initials =
+          clean.length >= 2
+            ? ((clean[0]?.[0] || '') + (clean[1]?.[0] || '')).toUpperCase()
+            : (clean[0] || 'CO').slice(0, 2).toUpperCase();
+
+        suggestions.push({
+          id: `brand-${company.id}`,
+          label: company.name,
+          subtitle: getCategoryDisplayName(company.equipmentCategories[0] || ''),
+          kind: 'Brand',
+          href: `/companies?q=${encodeURIComponent(company.name)}`,
+          initials,
+        });
+      }
+    }
+
+    return suggestions.slice(0, 7);
   }, [searchTerm]);
+
+  const handleSelectSuggestion = (href: string) => {
+    setIsSearchOpen(false);
+    setActiveResultIndex(-1);
+    setShowMobileSearch(false);
+    setMobileMenuOpen(false);
+    router.push(href);
+  };
 
   const handleSearchSubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    setIsSearchOpen(false);
-    setShowMobileSearch(false);
-    setMobileMenuOpen(false);
-    if (searchTerm.trim()) {
-      router.push(`/categories?q=${encodeURIComponent(searchTerm.trim())}`);
-    } else {
-      router.push('/categories');
+    if (isSearchOpen && activeResultIndex >= 0 && liveResults[activeResultIndex]) {
+      handleSelectSuggestion(liveResults[activeResultIndex].href);
+      return;
     }
-  };
 
-  const handleSelectProduct = (slug: string) => {
     setIsSearchOpen(false);
+    setActiveResultIndex(-1);
     setShowMobileSearch(false);
     setMobileMenuOpen(false);
-    router.push(`/products/${slug}`);
+
+    const trimmed = searchTerm.trim();
+    if (!trimmed) {
+      router.push(pathname === '/companies' ? '/companies' : '/categories');
+      return;
+    }
+
+    if (pathname === '/companies') {
+      router.push(`/companies?q=${encodeURIComponent(trimmed)}`);
+      return;
+    }
+
+    router.push(`/categories?q=${encodeURIComponent(trimmed)}`);
   };
 
   const handleClearSearch = () => {
     setSearchTerm('');
+    setIsSearchOpen(false);
+    setActiveResultIndex(-1);
     searchInputRef.current?.focus();
   };
 
@@ -143,6 +232,15 @@ export const Header: React.FC = () => {
                 title="Manufacturers & Brands"
               >
                 Companies
+              </Link>
+            </li>
+            <li>
+              <Link
+                href="/about"
+                className={`nav-link ${pathname === '/about' || pathname?.startsWith('/about/') ? 'active' : ''}`}
+                title="About Jain Telecom"
+              >
+                About Us
               </Link>
             </li>
             <li>
@@ -210,22 +308,35 @@ export const Header: React.FC = () => {
                 <input
                   ref={searchInputRef}
                   type="text"
-                  placeholder="Search equipment..."
+                  placeholder="Search products…"
                   value={searchTerm}
                   onChange={(e) => {
                     setSearchTerm(e.target.value);
                     setIsSearchOpen(true);
+                    setActiveResultIndex(-1);
                   }}
                   onFocus={() => {
                     if (searchTerm.trim()) setIsSearchOpen(true);
                   }}
                   onKeyDown={(e) => {
-                    if (e.key === 'Escape') {
+                    if (!isSearchOpen || liveResults.length === 0) return;
+                    if (e.key === 'ArrowDown') {
+                      e.preventDefault();
+                      setActiveResultIndex((prev) =>
+                        prev < liveResults.length - 1 ? prev + 1 : 0,
+                      );
+                    } else if (e.key === 'ArrowUp') {
+                      e.preventDefault();
+                      setActiveResultIndex((prev) =>
+                        prev > 0 ? prev - 1 : liveResults.length - 1,
+                      );
+                    } else if (e.key === 'Escape') {
                       setIsSearchOpen(false);
+                      setActiveResultIndex(-1);
                     }
                   }}
                   className="nav-search-input"
-                  aria-label="Search rental equipment"
+                  aria-label="Search categories or brands"
                   autoComplete="off"
                 />
                 {searchTerm && (
@@ -241,38 +352,72 @@ export const Header: React.FC = () => {
               </div>
             </form>
 
-            {/* Live Autocomplete Results Dropdown */}
             {isSearchOpen && searchTerm.trim() && (
-              <div className="nav-search-dropdown" role="listbox">
+              <div className="nav-search-dropdown">
                 {liveResults.length > 0 ? (
                   <>
                     <div className="nav-search-dropdown-header">
-                      <span>Matching Equipment</span>
+                      <span>Quick Results</span>
                       <span className="nav-search-badge">{liveResults.length} found</span>
                     </div>
                     <ul className="nav-search-results-list">
-                      {liveResults.map((product) => (
-                        <li key={product.id}>
+                      {liveResults.map((item, idx) => (
+                        <li key={item.id}>
                           <button
                             type="button"
                             className="nav-search-result-item"
-                            onClick={() => handleSelectProduct(product.slug || product.id)}
+                            style={
+                              idx === activeResultIndex
+                                ? { background: '#f0f7ff' }
+                                : undefined
+                            }
+                            onClick={() => handleSelectSuggestion(item.href)}
                           >
-                            <img
-                              src={product.image || '/hero/cctv-cameras.jpg'}
-                              alt=""
-                              className="nav-search-result-img"
-                            />
+                            {item.image ? (
+                              <Image
+                                src={item.image}
+                                alt=""
+                                width={80}
+                                height={80}
+                                sizes="40px"
+                                className="nav-search-result-img"
+                              />
+                            ) : (
+                              <span
+                                className="nav-search-result-img"
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  background: '#eff6ff',
+                                  color: '#0a4d97',
+                                  fontWeight: 700,
+                                  fontSize: '0.78rem',
+                                }}
+                                aria-hidden="true"
+                              >
+                                {item.initials || 'CO'}
+                              </span>
+                            )}
                             <div className="nav-search-result-info">
-                              <div className="nav-search-result-name">{product.name}</div>
+                              <div className="nav-search-result-name">{item.label}</div>
                               <div className="nav-search-result-meta">
-                                <span className="nav-search-result-cat">{product.category}</span>
-                                <span className="nav-search-result-price">
-                                  ₹{product.dailyRate.toLocaleString()}/day
+                                <span className="nav-search-result-cat">{item.kind}</span>
+                                <span
+                                  style={{
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                    whiteSpace: 'nowrap',
+                                    maxWidth: '140px',
+                                  }}
+                                >
+                                  {item.subtitle}
                                 </span>
                               </div>
                             </div>
-                            <span className="nav-search-result-arrow" aria-hidden="true">→</span>
+                            <span className="nav-search-result-arrow" aria-hidden="true">
+                              →
+                            </span>
                           </button>
                         </li>
                       ))}
@@ -282,19 +427,19 @@ export const Header: React.FC = () => {
                       className="nav-search-dropdown-footer"
                       onClick={() => handleSearchSubmit()}
                     >
-                      <span>View all results for &ldquo;{searchTerm}&rdquo;</span>
-                      <span>Explore Categories →</span>
+                      <span>Search all for &ldquo;{searchTerm}&rdquo;</span>
+                      <span>View Results →</span>
                     </button>
                   </>
                 ) : (
                   <div className="nav-search-no-results">
-                    <p>No equipment matching &ldquo;{searchTerm}&rdquo;</p>
+                    <p>No categories or brands matching &ldquo;{searchTerm}&rdquo;</p>
                     <button
                       type="button"
                       className="nav-search-view-all-btn"
-                      onClick={() => handleSearchSubmit()}
+                      onClick={() => handleSelectSuggestion('/contact')}
                     >
-                      Search entire catalog →
+                      Request Custom Equipment →
                     </button>
                   </div>
                 )}
@@ -311,7 +456,7 @@ export const Header: React.FC = () => {
                 style={{ fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
                 title="View your account portal"
               >
-                <span>👤</span>
+                <span aria-hidden="true">👤</span>
                 <span>{user?.name?.split(' ')[0] || 'Portal'}</span>
               </Link>
               <button
@@ -334,13 +479,6 @@ export const Header: React.FC = () => {
             </div>
           )}
 
-          {/* Primary CTA */}
-          <Link
-            href="/categories"
-            className="nav-cta-btn btn btn-primary btn-sm"
-          >
-            <span>Find Equipment</span>
-          </Link>
         </div>
 
         {/* MOBILE CONTROLS (Rendered for viewports <= 768px) */}
@@ -421,7 +559,8 @@ export const Header: React.FC = () => {
               <input
                 ref={mobileSearchInputRef}
                 type="search"
-                placeholder="Search equipment, cameras, switches..."
+                placeholder="Search categories or brands..."
+                aria-label="Search categories or brands"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="nav-mobile-search-input"
@@ -438,12 +577,89 @@ export const Header: React.FC = () => {
                 ✕
               </button>
             </form>
+
+            {searchTerm.trim() && (
+              <div className="nav-mobile-search-results">
+                {liveResults.length > 0 ? (
+                  <ul className="nav-search-results-list" style={{ maxHeight: '240px' }}>
+                    {liveResults.map((item) => (
+                      <li key={item.id}>
+                        <button
+                          type="button"
+                          className="nav-search-result-item"
+                          onClick={() => handleSelectSuggestion(item.href)}
+                        >
+                          {item.image ? (
+                            <Image
+                              src={item.image}
+                              alt=""
+                              width={80}
+                              height={80}
+                              sizes="40px"
+                              className="nav-search-result-img"
+                            />
+                          ) : (
+                            <span
+                              className="nav-search-result-img"
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                background: '#eff6ff',
+                                color: '#0a4d97',
+                                fontWeight: 700,
+                                fontSize: '0.78rem',
+                              }}
+                              aria-hidden="true"
+                            >
+                              {item.initials || 'CO'}
+                            </span>
+                          )}
+                          <div className="nav-search-result-info">
+                            <div className="nav-search-result-name">{item.label}</div>
+                            <div className="nav-search-result-meta">
+                              <span className="nav-search-result-cat">{item.kind}</span>
+                              <span
+                                style={{
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  whiteSpace: 'nowrap',
+                                  maxWidth: '140px',
+                                }}
+                              >
+                                {item.subtitle}
+                              </span>
+                            </div>
+                          </div>
+                          <span className="nav-search-result-arrow" aria-hidden="true">
+                            →
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <div className="nav-search-no-results" style={{ padding: '0.85rem 0.5rem' }}>
+                    <p style={{ marginBottom: '0.4rem' }}>
+                      No categories or brands matching &ldquo;{searchTerm}&rdquo;
+                    </p>
+                    <button
+                      type="button"
+                      className="nav-search-view-all-btn"
+                      onClick={() => handleSelectSuggestion('/contact')}
+                    >
+                      Request Custom Equipment →
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 
         {/* MOBILE DROPDOWN DRAWER */}
         {mobileMenuOpen && (
-          <div className="nav-mobile-dropdown" role="dialog" aria-modal="true">
+          <nav className="nav-mobile-dropdown" aria-label="Mobile navigation">
             <div className="nav-mobile-links">
               <Link
                 href="/"
@@ -470,6 +686,14 @@ export const Header: React.FC = () => {
                 onClick={() => setMobileMenuOpen(false)}
               >
                 <span>Companies</span>
+                <span className="mobile-link-arrow">→</span>
+              </Link>
+              <Link
+                href="/about"
+                className={`nav-mobile-link ${pathname === '/about' || pathname?.startsWith('/about/') ? 'active' : ''}`}
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                <span>About Us</span>
                 <span className="mobile-link-arrow">→</span>
               </Link>
               <Link
@@ -521,7 +745,8 @@ export const Header: React.FC = () => {
                   </svg>
                   <input
                     type="search"
-                    placeholder="Search equipment..."
+                    placeholder="Search categories or brands..."
+                    aria-label="Search categories or brands"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     className="nav-mobile-drawer-input"
@@ -571,16 +796,8 @@ export const Header: React.FC = () => {
                 </>
               )}
 
-              <Link
-                href="/categories"
-                className="btn btn-primary nav-mobile-action-btn"
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                <span>Find Equipment</span>
-                <span>→</span>
-              </Link>
             </div>
-          </div>
+          </nav>
         )}
       </div>
     </header>

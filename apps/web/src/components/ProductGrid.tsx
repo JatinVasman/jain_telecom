@@ -1,4 +1,5 @@
 import React from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 
 interface GridProduct {
@@ -127,13 +128,13 @@ export const ProductGrid: React.FC = () => {
                 title={`Browse ${p.name}`}
               >
                 <div className="pg-tile-img-wrap">
-                  <img
+                  <Image
                     src={p.image}
-                    alt={p.name}
+                    alt=""
                     className="pg-tile-img"
-                    loading="lazy"
                     width={220}
                     height={220}
+                    sizes="(max-width: 640px) 45vw, (max-width: 1024px) 20vw, 160px"
                   />
                 </div>
                 <p className="pg-tile-name">{p.name}</p>
@@ -151,13 +152,13 @@ export const ProductGrid: React.FC = () => {
                 title={`Browse ${p.name}`}
               >
                 <div className="pg-tile-img-wrap">
-                  <img
+                  <Image
                     src={p.image}
-                    alt={p.name}
+                    alt=""
                     className="pg-tile-img"
-                    loading="lazy"
                     width={220}
                     height={220}
+                    sizes="(max-width: 640px) 45vw, (max-width: 1024px) 20vw, 160px"
                   />
                 </div>
                 <p className="pg-tile-name">{p.name}</p>

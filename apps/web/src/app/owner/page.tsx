@@ -24,7 +24,8 @@ import {
 
 export default function ProductOwnerDashboardPage() {
   const router = useRouter();
-  const { user, isAuthenticated, loading } = useAuth();
+  const { user, isAuthenticated, loading, hasRole, isRoleApproved, getRoleLandingUrl } = useAuth();
+  const canAccess = hasRole(RoleType.PRODUCT_OWNER) || isRoleApproved(RoleType.SUPER_ADMIN);
 
   const [activeTab, setActiveTab] = useState('overview');
   const [dataLoading, setDataLoading] = useState(true);
@@ -75,12 +76,14 @@ export default function ProductOwnerDashboardPage() {
   useEffect(() => {
     if (!loading) {
       if (!isAuthenticated) {
-        router.push('/login');
+        router.replace('/login');
+      } else if (!canAccess) {
+        router.replace(getRoleLandingUrl(user));
       } else {
         loadOwnerData();
       }
     }
-  }, [loading, isAuthenticated, router, loadOwnerData]);
+  }, [loading, isAuthenticated, canAccess, user, router, getRoleLandingUrl, loadOwnerData]);
 
   if (loading || dataLoading) {
     return (

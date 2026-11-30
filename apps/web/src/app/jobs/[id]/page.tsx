@@ -6,19 +6,21 @@ import { Breadcrumb } from '../../../components/Breadcrumb';
 import { JOB_LISTINGS } from '../../../lib/mock-data';
 
 interface JobDetailPageProps {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }
 
-export function generateMetadata({ params }: JobDetailPageProps): Metadata {
-  const job = JOB_LISTINGS.find((j) => j.id === params.id);
+export async function generateMetadata({ params }: JobDetailPageProps): Promise<Metadata> {
+  const { id } = await params;
+  const job = JOB_LISTINGS.find((j) => j.id === id);
   return {
-    title: job ? `${job.title} | Careers | Jain Solutions` : 'Job Opening | Jain Solutions',
+    title: job ? `${job.title}` : 'Job Opening',
     description: job ? job.description : 'Explore career opportunities at Jain Solutions.',
   };
 }
 
-export default function JobDetailPage({ params }: JobDetailPageProps) {
-  const job = JOB_LISTINGS.find((j) => j.id === params.id);
+export default async function JobDetailPage({ params }: JobDetailPageProps) {
+  const { id } = await params;
+  const job = JOB_LISTINGS.find((j) => j.id === id);
   if (!job) {
     notFound();
   }

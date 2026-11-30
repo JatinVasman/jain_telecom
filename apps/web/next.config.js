@@ -1,6 +1,19 @@
+const isProduction = process.env.NODE_ENV === 'production';
+
+const securityHeaders = [
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+  ...(isProduction
+    ? [{ key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' }]
+    : []),
+];
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  poweredByHeader: false,
 
   // Monorepo: transpile shared packages
   transpilePackages: [
@@ -9,6 +22,15 @@ const nextConfig = {
     '@rental-platform/validation',
     '@rental-platform/ui',
   ],
+
+  images: {
+    formats: ['image/webp'],
+    minimumCacheTTL: 60 * 60 * 24 * 30,
+  },
+
+  async headers() {
+    return [{ source: '/:path*', headers: securityHeaders }];
+  },
 
   async rewrites() {
     return [

@@ -67,7 +67,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
             position: 'fixed',
             inset: 0,
             background: 'rgba(0, 31, 77, 0.45)',
-            zIndex: 998,
+            zIndex: 9998,
             backdropFilter: 'blur(3px)',
           }}
         />
@@ -83,8 +83,8 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
           flexDirection: 'column',
           flexShrink: 0,
           position: 'sticky',
-          top: '64px',
-          height: 'calc(100vh - 64px)',
+          top: 'calc(var(--header-height) + 1.5rem)',
+          height: 'calc(100vh - var(--header-height) - 1.5rem)',
           overflowY: 'auto',
           zIndex: 999,
           transition: 'transform 0.25s ease',
@@ -154,6 +154,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                       <button
                         type="button"
                         onClick={() => handleNavClick(item)}
+                        aria-current={isActive ? 'page' : undefined}
                         style={{
                           width: '100%',
                           display: 'flex',
@@ -250,7 +251,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
       </aside>
 
       {/* MAIN CONTENT AREA */}
-      <main style={{ flex: 1, minWidth: 0, padding: '2rem 2.25rem 4rem' }}>
+      <div className="dashboard-content" style={{ flex: 1, minWidth: 0, padding: '2rem 2.25rem 4rem' }}>
         {/* Top Control Bar with Mobile Toggle */}
         <div
           style={{
@@ -277,6 +278,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                 cursor: 'pointer',
               }}
               aria-label="Toggle navigation menu"
+              aria-expanded={mobileMenuOpen}
             >
               ☰
             </button>
@@ -285,7 +287,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                 Jain Solutions Portal / <strong style={{ color: '#00337e' }}>{roleTitle}</strong>
               </div>
               <h1 style={{ fontSize: '1.65rem', fontWeight: 800, color: '#001533', margin: 0, letterSpacing: '-0.02em' }}>
-                {activeItemId.charAt(0).toUpperCase() + activeItemId.slice(1).replace(/-/g, ' ')}
+                {navGroups.flatMap((g) => g.items).find((i) => i.id === activeItemId)?.label ?? roleTitle}
               </h1>
             </div>
           </div>
@@ -298,7 +300,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
 
         {/* Content Body */}
         {children}
-      </main>
+      </div>
 
       <style jsx>{`
         @media (max-width: 900px) {
@@ -307,11 +309,11 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
           }
           aside {
             position: fixed !important;
-            top: 64px !important;
+            top: 0 !important;
             left: 0 !important;
             bottom: 0 !important;
             z-index: 9999 !important;
-            height: calc(100vh - 64px) !important;
+            height: 100dvh !important;
           }
           .dashboard-sidebar-closed {
             transform: translateX(-100%);
@@ -319,7 +321,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
           .dashboard-sidebar-open {
             transform: translateX(0);
           }
-          main {
+          .dashboard-content {
             padding: 1.25rem 1rem 3rem !important;
           }
         }

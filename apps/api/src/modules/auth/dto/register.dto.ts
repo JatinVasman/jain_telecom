@@ -26,13 +26,13 @@ export type RegistrationRole = (typeof ALLOWED_REGISTRATION_ROLES)[number];
 
 export class RegisterDto {
   @IsEmail({}, { message: 'A valid email address is required' })
-  @Transform(({ value }: { value: string }) => value?.trim().toLowerCase())
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
   email!: string;
 
   @IsString()
   @MinLength(2, { message: 'Full name must be at least 2 characters' })
   @MaxLength(100, { message: 'Full name cannot exceed 100 characters' })
-  @Transform(({ value }: { value: string }) => value?.trim())
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   name!: string;
 
   @IsString()
@@ -50,7 +50,7 @@ export class RegisterDto {
   @IsOptional()
   @IsString()
   @MaxLength(20)
-  @Transform(({ value }: { value?: string }) => value?.trim())
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   phone?: string;
 
   @IsEnum(ALLOWED_REGISTRATION_ROLES, {

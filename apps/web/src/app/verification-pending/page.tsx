@@ -9,6 +9,7 @@ export default function VerificationPendingPage() {
   const searchParams = useSearchParams();
   const emailParam = searchParams.get('email') || '';
   const roleParam = searchParams.get('role') || '';
+  const sendFailed = searchParams.get('sent') === '0';
 
   const [email, setEmail] = useState(emailParam);
   const [resending, setResending] = useState(false);
@@ -60,7 +61,7 @@ export default function VerificationPendingPage() {
       <div
         className="card"
         style={{
-          padding: '2.5rem',
+          padding: 'clamp(1.25rem, 5vw, 2.5rem)',
           borderRadius: 'var(--radius-lg)',
           boxShadow: 'var(--shadow-md)',
           border: '1px solid var(--border-light)',
@@ -87,7 +88,8 @@ export default function VerificationPendingPage() {
 
         <span
           style={{
-            display: 'inline-block',
+            display: 'table',
+            margin: '0 auto',
             fontSize: '0.75rem',
             fontWeight: 700,
             textTransform: 'uppercase',
@@ -112,13 +114,22 @@ export default function VerificationPendingPage() {
             margin: '0 0 0.75rem',
           }}
         >
-          Check Your Inbox
+          {sendFailed ? 'Verify Your Email' : 'Check Your Inbox'}
         </h1>
 
         <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem', lineHeight: 1.5, margin: '0 0 1.5rem' }}>
-          We have dispatched an activation link to{' '}
-          <strong style={{ color: 'var(--text-primary)' }}>{email || 'your email address'}</strong>. Click the link in
-          the email to activate your account. Links expire after 24 hours.
+          {sendFailed ? (
+            <>
+              Your account was created, but we couldn&apos;t send the verification email. Use
+              &ldquo;Resend Link&rdquo; below to try again.
+            </>
+          ) : (
+            <>
+              We have sent an activation link to{' '}
+              <strong style={{ color: 'var(--text-primary)' }}>{email || 'your email address'}</strong>. Click the link
+              in the email to activate your account. Links expire after 24 hours.
+            </>
+          )}
         </p>
 
         {isSpecializedRole && (
@@ -159,15 +170,17 @@ export default function VerificationPendingPage() {
         )}
 
         <form onSubmit={handleResend} style={{ marginBottom: '1.5rem' }}>
-          <div style={{ display: 'flex', gap: '0.5rem', maxWidth: '400px', margin: '0 auto 0.75rem' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', maxWidth: '400px', margin: '0 auto 0.75rem' }}>
             <input
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="Enter email to resend"
+              aria-label="Email address"
               required
               style={{
-                flex: 1,
+                flex: '1 1 180px',
+                minWidth: 0,
                 padding: '0.65rem 0.85rem',
                 borderRadius: 'var(--radius-md)',
                 border: '1px solid var(--border-medium)',

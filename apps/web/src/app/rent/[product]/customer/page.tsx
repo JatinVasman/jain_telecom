@@ -6,9 +6,7 @@ import { Breadcrumb } from '../../../../components/Breadcrumb';
 import { FEATURED_PRODUCTS } from '../../../../lib/mock-data';
 
 interface CustomerInfoProps {
-  params: {
-    product: string;
-  };
+  params: Promise<{ product: string }>;
 }
 
 export const metadata: Metadata = {
@@ -16,8 +14,9 @@ export const metadata: Metadata = {
   description: 'Provide customer details and site delivery address for booking.',
 };
 
-export default function CustomerInfoPage({ params }: CustomerInfoProps) {
-  const item = FEATURED_PRODUCTS.find((p) => p.slug === params.product) ?? FEATURED_PRODUCTS[0];
+export default async function CustomerInfoPage({ params }: CustomerInfoProps) {
+  const { product } = await params;
+  const item = FEATURED_PRODUCTS.find((p) => p.slug === product) ?? FEATURED_PRODUCTS[0];
   if (!item) {
     notFound();
   }

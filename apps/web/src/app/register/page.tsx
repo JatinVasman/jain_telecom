@@ -1,10 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { EyeIcon } from '../../components/EyeIcon';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '../../context/auth-context';
 import { RoleType } from '@rental-platform/types';
+import { envConfig } from '../../lib/config';
 
 interface AccountTypeOption {
   type: RoleType;
@@ -60,9 +62,19 @@ const ACCOUNT_TYPES: AccountTypeOption[] = [
 
 export default function RegisterPage() {
   const router = useRouter();
-  const { register } = useAuth();
+  const searchParams = useSearchParams();
+  const { register, isAuthenticated, user, getRoleLandingUrl } = useAuth();
 
-  const [selectedRole, setSelectedRole] = useState<RoleType>(RoleType.CUSTOMER);
+  // Links such as /register?role=PARTNER preselect an account type
+  const [selectedRole, setSelectedRole] = useState<RoleType>(
+    () =>
+      ACCOUNT_TYPES.find((opt) => opt.type === searchParams.get('role'))?.type ?? RoleType.CUSTOMER,
+  );
+
+  useEffect(() => {
+    if (isAuthenticated && user) router.replace(getRoleLandingUrl(user));
+  }, [isAuthenticated, user, router, getRoleLandingUrl]);
+
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -138,7 +150,7 @@ export default function RegisterPage() {
     setLoading(true);
 
     try {
-      const result = await register({
+      const { emailSent } = await register({
         name: name.trim(),
         email: email.trim().toLowerCase(),
         phone: phone.trim() || undefined,
@@ -148,7 +160,9 @@ export default function RegisterPage() {
         termsAccepted,
       });
 
-      router.push(`/verification-pending?email=${encodeURIComponent(email.trim())}&role=${selectedRole}`);
+      router.push(
+        `/verification-pending?email=${encodeURIComponent(email.trim())}&role=${selectedRole}${emailSent ? '' : '&sent=0'}`,
+      );
     } catch (err: any) {
       setErrorMessage(err?.message || 'Registration failed. Please try again.');
     } finally {
@@ -201,9 +215,9 @@ export default function RegisterPage() {
 
       {/* Account Type Selector Grid */}
       <div style={{ marginBottom: '2rem' }}>
-        <label
+        <h2
+          id="account-type-label"
           style={{
-            display: 'block',
             fontSize: '0.9rem',
             fontWeight: 700,
             color: 'var(--text-secondary)',
@@ -211,8 +225,10 @@ export default function RegisterPage() {
           }}
         >
           Select Your Primary Account Type:
-        </label>
+        </h2>
         <div
+          role="group"
+          aria-labelledby="account-type-label"
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))',
@@ -226,6 +242,7 @@ export default function RegisterPage() {
                 key={opt.type}
                 type="button"
                 onClick={() => setSelectedRole(opt.type)}
+                aria-pressed={isSelected}
                 style={{
                   display: 'flex',
                   flexDirection: 'column',
@@ -317,7 +334,7 @@ export default function RegisterPage() {
       <div
         className="card"
         style={{
-          padding: '2.25rem',
+          padding: 'clamp(1.25rem, 5vw, 2.25rem)',
           borderRadius: 'var(--radius-lg)',
           boxShadow: 'var(--shadow-md)',
           border: '1px solid var(--border-light)',
@@ -364,6 +381,7 @@ export default function RegisterPage() {
           </div>
         )}
 
+        {envConfig.googleAuthEnabled && (<>
         {/* Google Direct Sign-up Button */}
         <div style={{ marginBottom: '1.75rem' }}>
           <button
@@ -425,6 +443,7 @@ export default function RegisterPage() {
           <span style={{ padding: '0 0.85rem' }}>Or register with email credentials</span>
           <div style={{ flex: 1, height: '1px', background: 'var(--border-light)' }} />
         </div>
+        </>)}
 
         <form onSubmit={handleSubmit} noValidate>
           {/* Name */}
@@ -577,7 +596,7 @@ export default function RegisterPage() {
                   padding: '0.25rem',
                 }}
               >
-                {showPassword ? '👁️' : '🔒'}
+                <EyeIcon visible={showPassword} />
               </button>
             </div>
 

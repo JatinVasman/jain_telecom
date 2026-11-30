@@ -6,11 +6,13 @@ import {
   BadRequestException,
   Optional,
 } from '@nestjs/common';
+import { randomUUID } from 'crypto';
 import { PrismaService } from '../../database/prisma.service';
-import { AuthService } from '../auth/auth.service';
+import { ADMIN_ROLES, AuthService } from '../auth/auth.service';
 import {
   AccountStatus,
   ApprovalStatus,
+  AuthUser,
   RoleType,
   CustomerDashboardOverview,
   CustomerRentalItem,
@@ -59,6 +61,18 @@ export class DashboardService {
   private jobApplications: JobApplicationItem[] = [];
   private resumeProfiles: Map<string, JobSeekerResumeProfile> = new Map();
   private auditLogs: AdminAuditLogItem[] = [];
+
+  // Record id -> user who created it. Sample records have no owner and are visible to everyone
+  // holding the role; anything a user submits is private to them (and administrators).
+  private readonly recordOwners = new Map<string, string>();
+
+  private visibleTo<T extends { id: string }>(records: T[], userId?: string): T[] {
+    if (!userId) return records;
+    return records.filter((r) => {
+      const owner = this.recordOwners.get(r.id);
+      return !owner || owner === userId;
+    });
+  }
 
   constructor(
     private readonly prisma: PrismaService,
@@ -379,7 +393,7 @@ export class DashboardService {
   async addCustomerAddress(userId: string, data: Partial<CustomerAddress>): Promise<CustomerAddress> {
     const list = await this.getCustomerAddresses(userId);
     const newAddr: CustomerAddress = {
-      id: `addr-${Date.now()}`,
+      id: `addr-${randomUUID()}`,
       type: data.type || 'HOME',
       label: data.label || 'New Address',
       street: data.street || '',
@@ -418,9 +432,10 @@ export class DashboardService {
   // B. PRODUCT OWNER DASHBOARD METHODS
   // ===========================================================================
 
-  async getOwnerDashboard(): Promise<OwnerDashboardOverview> {
-    const activeListings = this.ownerProducts.filter((p) => p.status === ProductListingStatus.ACTIVE);
-    const pendingApproval = this.ownerProducts.filter((p) => p.status === ProductListingStatus.PENDING_APPROVAL);
+  async getOwnerDashboard(userId?: string): Promise<OwnerDashboardOverview> {
+    const products = this.visibleTo(this.ownerProducts, userId);
+    const activeListings = products.filter((p) => p.status === ProductListingStatus.ACTIVE);
+    const pendingApproval = products.filter((p) => p.status === ProductListingStatus.PENDING_APPROVAL);
     const newRequests = this.rentalRequests.filter((r) => r.status === 'NEW');
 
     let totalRented = 0;
@@ -428,7 +443,7 @@ export class DashboardService {
     let totalQty = 0;
     let totalReserved = 0;
 
-    for (const p of this.ownerProducts) {
+    for (const p of products) {
       totalQty += p.totalQuantity;
       totalAvail += p.availableQuantity;
       totalRented += p.rentedQuantity;
@@ -436,7 +451,7 @@ export class DashboardService {
     }
 
     return {
-      totalListedProducts: this.ownerProducts.length,
+      totalListedProducts: products.length,
       activeListings: activeListings.length,
       pendingApproval: pendingApproval.length,
       activeRentals: totalRented,
@@ -454,8 +469,8 @@ export class DashboardService {
     };
   }
 
-  async getOwnerProducts(): Promise<OwnerProductItem[]> {
-    return this.ownerProducts;
+  async getOwnerProducts(userId?: string): Promise<OwnerProductItem[]> {
+    return this.visibleTo(this.ownerProducts, userId);
   }
 
   async addOwnerProduct(data: {
@@ -468,9 +483,9 @@ export class DashboardService {
     totalQuantity: number;
     location: string;
     images?: string[];
-  }): Promise<OwnerProductItem> {
+  }, userId?: string): Promise<OwnerProductItem> {
     const newProd: OwnerProductItem = {
-      id: `op-${Date.now()}`,
+      id: `op-${randomUUID()}`,
       name: data.name,
       category: data.category,
       dailyRate: Number(data.dailyRate),
@@ -488,9 +503,10 @@ export class DashboardService {
       createdAt: new Date().toISOString(),
     };
     this.ownerProducts.unshift(newProd);
+    if (userId) this.recordOwners.set(newProd.id, userId);
 
     this.auditLogs.unshift({
-      id: `log-${Date.now()}`,
+      id: `log-${randomUUID()}`,
       event: 'PRODUCT_SUBMITTED_FOR_REVIEW',
       metadata: { productId: newProd.id, name: newProd.name },
       createdAt: new Date().toISOString(),
@@ -499,9 +515,23 @@ export class DashboardService {
     return newProd;
   }
 
-  async updateOwnerProductStatus(productId: string, status: ProductListingStatus): Promise<OwnerProductItem> {
-    const prod = this.ownerProducts.find((p) => p.id === productId);
+  async updateOwnerProductStatus(
+    productId: string,
+    status: ProductListingStatus,
+    userId?: string,
+  ): Promise<OwnerProductItem> {
+    const prod = this.visibleTo(this.ownerProducts, userId).find((p) => p.id === productId);
     if (!prod) throw new NotFoundException('Product not found');
+
+    // Pausing or resuming must never bypass administrator review
+    const reviewed = [
+      ProductListingStatus.ACTIVE,
+      ProductListingStatus.INACTIVE,
+      ProductListingStatus.APPROVED,
+    ];
+    if (!reviewed.includes(prod.status)) {
+      throw new BadRequestException('This listing must be approved by an administrator first.');
+    }
     prod.status = status;
     return prod;
   }
@@ -549,18 +579,19 @@ export class DashboardService {
   // C. COMMERCIAL PARTNER DASHBOARD METHODS
   // ===========================================================================
 
-  async getPartnerDashboard(): Promise<PartnerDashboardOverview> {
-    const total = this.partnerReferrals.length;
-    const approved = this.partnerReferrals.filter((r) => r.status === ReferralStatus.APPROVED).length;
-    const converted = this.partnerReferrals.filter((r) => r.status === ReferralStatus.CONVERTED).length;
-    const underReview = this.partnerReferrals.filter((r) => r.status === ReferralStatus.UNDER_REVIEW).length;
-    const rejected = this.partnerReferrals.filter((r) => r.status === ReferralStatus.REJECTED).length;
+  async getPartnerDashboard(userId?: string): Promise<PartnerDashboardOverview> {
+    const referrals = this.visibleTo(this.partnerReferrals, userId);
+    const total = referrals.length;
+    const approved = referrals.filter((r) => r.status === ReferralStatus.APPROVED).length;
+    const converted = referrals.filter((r) => r.status === ReferralStatus.CONVERTED).length;
+    const underReview = referrals.filter((r) => r.status === ReferralStatus.UNDER_REVIEW).length;
+    const rejected = referrals.filter((r) => r.status === ReferralStatus.REJECTED).length;
 
     let earned = 0;
     let pending = 0;
     let paid = 0;
 
-    for (const r of this.partnerReferrals) {
+    for (const r of referrals) {
       if (r.payoutStatus === 'PAID') {
         paid += r.commissionAmount;
       } else if (r.approvalStatus === 'APPROVED') {
@@ -580,12 +611,12 @@ export class DashboardService {
       totalCommissionEarned: earned,
       pendingCommission: pending,
       paidCommission: paid,
-      recentReferrals: this.partnerReferrals,
+      recentReferrals: referrals,
     };
   }
 
-  async getPartnerReferrals(): Promise<PartnerReferralItem[]> {
-    return this.partnerReferrals;
+  async getPartnerReferrals(userId?: string): Promise<PartnerReferralItem[]> {
+    return this.visibleTo(this.partnerReferrals, userId);
   }
 
   async submitPartnerReferral(data: {
@@ -596,9 +627,9 @@ export class DashboardService {
     location: string;
     referralType: ReferralType;
     description: string;
-  }): Promise<PartnerReferralItem> {
+  }, userId?: string): Promise<PartnerReferralItem> {
     const newRef: PartnerReferralItem = {
-      id: `ref-${Date.now()}`,
+      id: `ref-${randomUUID()}`,
       referenceId: `REF-${Math.floor(100 + Math.random() * 900)}`,
       name: data.name,
       company: data.company,
@@ -616,6 +647,7 @@ export class DashboardService {
       updatedAt: new Date().toISOString(),
     };
     this.partnerReferrals.unshift(newRef);
+    if (userId) this.recordOwners.set(newRef.id, userId);
     return newRef;
   }
 
@@ -850,6 +882,56 @@ export class DashboardService {
     });
   }
 
+  /**
+   * Guards against privilege escalation: only a Super Administrator may touch administrator
+   * accounts or administrative roles, and nobody may change their own access.
+   */
+  async assertCanManageUser(actor: AuthUser, userId: string, role?: RoleType): Promise<void> {
+    if (actor.id === userId) {
+      throw new ForbiddenException('You cannot change your own account access.');
+    }
+
+    const target = await this.authService?.getUserById(userId);
+    if (!target) throw new NotFoundException('User not found');
+    if (role && !target.roles.some((r) => r.name === role)) {
+      throw new NotFoundException('This user does not have the requested role');
+    }
+
+    const isSuperAdmin = actor.roles.some(
+      (r) => r.name === RoleType.SUPER_ADMIN && r.approvalStatus === ApprovalStatus.APPROVED,
+    );
+    const touchesAdmin =
+      (role && ADMIN_ROLES.includes(role)) || target.roles.some((r) => ADMIN_ROLES.includes(r.name));
+    if (touchesAdmin && !isSuperAdmin) {
+      throw new ForbiddenException('Only a Super Administrator can manage administrator accounts.');
+    }
+  }
+
+  /** Administrative actions are kept in the audit table when a database is available */
+  private async recordAudit(
+    event: string,
+    userEmail: string | undefined,
+    metadata: Record<string, string | boolean | undefined>,
+  ): Promise<void> {
+    if (await this.prisma.isHealthy()) {
+      try {
+        await this.prisma.authAuditLog.create({
+          data: { event, metadata: { ...metadata, performedBy: userEmail } },
+        });
+        return;
+      } catch (err: unknown) {
+        this.logger.error(`Failed to persist audit event ${event}: ${(err as Error).message}`);
+      }
+    }
+    this.auditLogs.unshift({
+      id: `log-${randomUUID()}`,
+      userEmail,
+      event,
+      metadata,
+      createdAt: new Date().toISOString(),
+    });
+  }
+
   async updateUserStatus(userId: string, status: AccountStatus, adminUserEmail: string): Promise<boolean> {
     const isHealthy = await this.prisma.isHealthy();
     if (isHealthy) {
@@ -858,8 +940,10 @@ export class DashboardService {
           where: { id: userId },
           data: { status },
         });
-      } catch {
-        // fallback
+      } catch (err: unknown) {
+        // Reporting success for a suspension that did not happen would be dangerous
+        this.logger.error(`Failed to update user status: ${(err as Error).message}`);
+        throw new NotFoundException('The account could not be updated.');
       }
     }
 
@@ -867,13 +951,7 @@ export class DashboardService {
       this.authService.updateUserStatusInMemory(userId, status);
     }
 
-    this.auditLogs.unshift({
-      id: `log-${Date.now()}`,
-      userEmail: adminUserEmail,
-      event: 'USER_STATUS_CHANGE',
-      metadata: { targetUserId: userId, newStatus: status },
-      createdAt: new Date().toISOString(),
-    });
+    await this.recordAudit('USER_STATUS_CHANGE', adminUserEmail, { targetUserId: userId, newStatus: status });
 
     return true;
   }
@@ -903,8 +981,9 @@ export class DashboardService {
             },
           });
         }
-      } catch {
-        // fallback
+      } catch (err: unknown) {
+        this.logger.error(`Failed to update role approval: ${(err as Error).message}`);
+        throw new NotFoundException('The role could not be updated.');
       }
     }
 
@@ -912,13 +991,7 @@ export class DashboardService {
       this.authService.updateUserRoleApprovalInMemory(userId, roleName, approvalStatus);
     }
 
-    this.auditLogs.unshift({
-      id: `log-${Date.now()}`,
-      userEmail: adminEmail,
-      event: 'ROLE_APPROVAL_CHANGED',
-      metadata: { targetUserId: userId, roleName, approvalStatus },
-      createdAt: new Date().toISOString(),
-    });
+    await this.recordAudit('ROLE_APPROVAL_CHANGED', adminEmail, { targetUserId: userId, roleName, approvalStatus });
 
     return true;
   }
@@ -935,13 +1008,11 @@ export class DashboardService {
     prod.status = approved ? ProductListingStatus.ACTIVE : ProductListingStatus.REJECTED;
     if (reason) prod.rejectionReason = reason;
 
-    this.auditLogs.unshift({
-      id: `log-${Date.now()}`,
-      userEmail: adminEmail,
-      event: approved ? 'PRODUCT_LISTING_APPROVED' : 'PRODUCT_LISTING_REJECTED',
-      metadata: { productId, approved, reason },
-      createdAt: new Date().toISOString(),
-    });
+    await this.recordAudit(
+      approved ? 'PRODUCT_LISTING_APPROVED' : 'PRODUCT_LISTING_REJECTED',
+      adminEmail,
+      { productId, approved, reason },
+    );
 
     return prod;
   }

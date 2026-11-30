@@ -2,9 +2,20 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { EyeIcon } from '../../../components/EyeIcon';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '../../../context/auth-context';
 import { RoleType, ApprovalStatus } from '@rental-platform/types';
+
+const adminRoles = [
+  RoleType.SUPER_ADMIN,
+  RoleType.ADMIN,
+  RoleType.OPERATIONS,
+  RoleType.CATALOGUE_MANAGER,
+  RoleType.FINANCE,
+  RoleType.HR,
+  RoleType.CUSTOMER_SUPPORT,
+];
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -17,16 +28,6 @@ export default function AdminLoginPage() {
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
-  const adminRoles = [
-    RoleType.SUPER_ADMIN,
-    RoleType.ADMIN,
-    RoleType.OPERATIONS,
-    RoleType.CATALOGUE_MANAGER,
-    RoleType.FINANCE,
-    RoleType.HR,
-    RoleType.CUSTOMER_SUPPORT,
-  ];
-
   // If already logged in with approved admin credentials, redirect directly to /admin
   useEffect(() => {
     if (isAuthenticated && user?.roles) {
@@ -34,7 +35,7 @@ export default function AdminLoginPage() {
         (r) => adminRoles.includes(r.name) && r.approvalStatus === ApprovalStatus.APPROVED,
       );
       if (hasAdmin) {
-        router.push('/admin');
+        router.replace('/admin');
       }
     }
   }, [isAuthenticated, user, router]);
@@ -51,13 +52,8 @@ export default function AdminLoginPage() {
     setLoading(true);
 
     try {
-      let targetEmail = email.trim().toLowerCase();
-      if (targetEmail === 'admin') {
-        targetEmail = 'admin@jainsolutions.com';
-      }
-
       const result = await adminLogin({
-        email: targetEmail,
+        email: email.trim(),
         password,
         rememberMe,
       });
@@ -117,7 +113,8 @@ export default function AdminLoginPage() {
           </div>
           <div
             style={{
-              display: 'inline-block',
+              display: 'table',
+              margin: '0 auto 0.5rem',
               fontSize: '0.68rem',
               fontWeight: 800,
               textTransform: 'uppercase',
@@ -127,7 +124,6 @@ export default function AdminLoginPage() {
               border: '1px solid #fde68a',
               padding: '0.2rem 0.65rem',
               borderRadius: '9999px',
-              marginBottom: '0.5rem',
             }}
           >
             Isolated Administrative Portal
@@ -144,51 +140,8 @@ export default function AdminLoginPage() {
             Platform Administration
           </h1>
           <p style={{ fontSize: '0.875rem', color: '#64748b', margin: 0 }}>
-            Strict authorization required. All sessions are cryptographically logged.
+            Strict authorization required. All sign-ins are logged.
           </p>
-        </div>
-
-        {/* Quick Demo Credentials Box */}
-        <div
-          style={{
-            background: '#f0fdf4',
-            border: '1px solid #bbf7d0',
-            borderRadius: '10px',
-            padding: '0.85rem 1rem',
-            marginBottom: '1.5rem',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '0.75rem',
-          }}
-        >
-          <div style={{ fontSize: '0.825rem', color: '#166534', lineHeight: 1.4 }}>
-            <strong>Mock Admin Credentials:</strong>
-            <div style={{ marginTop: '0.2rem' }}>
-              ID: <code style={{ background: '#dcfce7', padding: '0.1rem 0.35rem', borderRadius: '4px', fontWeight: 700 }}>admin</code> &bull; Pass: <code style={{ background: '#dcfce7', padding: '0.1rem 0.35rem', borderRadius: '4px', fontWeight: 700 }}>admin</code>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setEmail('admin');
-              setPassword('admin');
-            }}
-            style={{
-              background: '#15803d',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: '6px',
-              padding: '0.45rem 0.75rem',
-              fontSize: '0.75rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-              whiteSpace: 'nowrap',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
-            }}
-          >
-            Fill Admin
-          </button>
         </div>
 
         {/* Error Alert */}
@@ -211,7 +164,7 @@ export default function AdminLoginPage() {
           >
             <span style={{ fontSize: '1.1rem' }}>⚠️</span>
             <div>
-              <strong>Access Denied:</strong> {errorMessage}
+              {errorMessage}
             </div>
           </div>
         )}
@@ -232,14 +185,14 @@ export default function AdminLoginPage() {
                 marginBottom: '0.35rem',
               }}
             >
-              Administrator ID or Email
+              Administrator Email
             </label>
             <input
               id="admin-email"
-              type="text"
+              type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="admin or admin@jainsolutions.com"
+              placeholder="you@company.com"
               required
               autoComplete="username"
               style={{
@@ -312,7 +265,7 @@ export default function AdminLoginPage() {
                 }}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
               >
-                {showPassword ? '👁️' : '🔒'}
+                <EyeIcon visible={showPassword} />
               </button>
             </div>
           </div>

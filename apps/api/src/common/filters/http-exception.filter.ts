@@ -34,7 +34,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
         error = (resp['error'] as string) || exception.name;
       }
     } else if (exception instanceof Error) {
-      message = exception.message;
+      // Internal details (SQL, file paths, ...) go to the log only, never to the client
       this.logger.error(`Unhandled Exception: ${exception.message}`, exception.stack);
     }
 

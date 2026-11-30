@@ -23,7 +23,8 @@ import {
 
 export default function CommercialPartnerDashboardPage() {
   const router = useRouter();
-  const { user, isAuthenticated, loading } = useAuth();
+  const { user, isAuthenticated, loading, hasRole, isRoleApproved, getRoleLandingUrl } = useAuth();
+  const canAccess = hasRole(RoleType.PARTNER) || isRoleApproved(RoleType.SUPER_ADMIN);
 
   const [activeTab, setActiveTab] = useState('overview');
   const [dataLoading, setDataLoading] = useState(true);
@@ -67,12 +68,14 @@ export default function CommercialPartnerDashboardPage() {
   useEffect(() => {
     if (!loading) {
       if (!isAuthenticated) {
-        router.push('/login');
+        router.replace('/login');
+      } else if (!canAccess) {
+        router.replace(getRoleLandingUrl(user));
       } else {
         loadPartnerData();
       }
     }
-  }, [loading, isAuthenticated, router, loadPartnerData]);
+  }, [loading, isAuthenticated, canAccess, user, router, getRoleLandingUrl, loadPartnerData]);
 
   if (loading || dataLoading) {
     return (

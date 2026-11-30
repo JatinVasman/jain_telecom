@@ -2,14 +2,23 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { EyeIcon } from '../../components/EyeIcon';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '../../context/auth-context';
-import { AuthUser, RoleType } from '@rental-platform/types';
+import { RoleType } from '@rental-platform/types';
+import { envConfig } from '../../lib/config';
+
+/** Only same-site paths are followed after login, so the link cannot send users elsewhere. */
+function safeNextPath(next: string | null): string | null {
+  if (!next || !/^\/(?![/\\])/.test(next)) return null;
+  return next.startsWith('/login') ? null : next;
+}
 
 export default function LoginPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { login, isAuthenticated, user, getRoleLandingUrl } = useAuth();
+  const nextPath = safeNextPath(searchParams.get('next'));
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -20,20 +29,18 @@ export default function LoginPage() {
   const [infoMessage, setInfoMessage] = useState('');
   const [oauthNotice, setOauthNotice] = useState<string | null>(null);
 
-  // Multi-role workspace selection state
-  const [multiRoleUser, setMultiRoleUser] = useState<AuthUser | null>(null);
+  // Accounts with several roles choose a workspace, unless they were heading somewhere specific
+  const multiRoleUser = isAuthenticated && user && user.roles.length > 1 && !nextPath ? user : null;
 
   useEffect(() => {
-    // If user is already authenticated, redirect to appropriate role portal
-    if (isAuthenticated && user) {
-      router.push(getRoleLandingUrl(user));
+    if (isAuthenticated && user && !multiRoleUser) {
+      router.replace(nextPath || getRoleLandingUrl(user));
     }
-  }, [isAuthenticated, user, router, getRoleLandingUrl]);
+  }, [isAuthenticated, user, multiRoleUser, nextPath, router, getRoleLandingUrl]);
 
   useEffect(() => {
     // Handle query params like verification status or errors
     const error = searchParams.get('error');
-    const status = searchParams.get('status');
     const verified = searchParams.get('verified');
     const registeredEmail = searchParams.get('email');
 
@@ -43,7 +50,10 @@ export default function LoginPage() {
       setErrorMessage('Google authorization was cancelled or denied.');
     } else if (verified === 'true') {
       setInfoMessage('Your email address has been verified! You can now log in.');
-    } else if (registeredEmail) {
+    } else if (searchParams.get('next')) {
+      setInfoMessage('Please sign in to continue.');
+    }
+    if (registeredEmail) {
       setEmail(registeredEmail);
     }
   }, [searchParams]);
@@ -61,30 +71,16 @@ export default function LoginPage() {
     setOauthNotice(null);
 
     try {
-      let targetEmail = email.trim();
-      if (targetEmail.toLowerCase() === 'admin') {
-        targetEmail = 'admin@jainsolutions.com';
-      }
-
       const result = await login({
-        email: targetEmail,
+        email: email.trim(),
         password,
         rememberMe,
       });
 
       if (result.requiresVerification) {
         router.push(result.redirectUrl || `/verification-pending?email=${encodeURIComponent(email)}`);
-        return;
       }
-
-      if (result.user && result.user.roles && result.user.roles.length > 1) {
-        // Multiple roles: present workspace selector
-        setMultiRoleUser(result.user);
-        return;
-      }
-
-      // Single role: redirect directly
-      router.push(result.redirectUrl || '/account');
+      // Signed-in users are redirected by the effect above
     } catch (err: any) {
       const msg = err?.message || 'Login failed. Please check your credentials.';
       setErrorMessage(msg);
@@ -178,7 +174,6 @@ export default function LoginPage() {
             {multiRoleUser.roles.map((r) => {
               let path = '/account';
               let label = 'Customer Portal';
-              let badge = 'Active';
 
               if (r.name === RoleType.PRODUCT_OWNER) {
                 path = '/owner';
@@ -198,6 +193,9 @@ export default function LoginPage() {
                   RoleType.SUPER_ADMIN,
                   RoleType.OPERATIONS,
                   RoleType.CATALOGUE_MANAGER,
+                  RoleType.FINANCE,
+                  RoleType.HR,
+                  RoleType.CUSTOMER_SUPPORT,
                 ].includes(r.name)
               ) {
                 path = '/admin';
@@ -230,7 +228,7 @@ export default function LoginPage() {
                       color: r.approvalStatus === 'APPROVED' ? 'var(--teal-800)' : '#b45309',
                     }}
                   >
-                    {r.approvalStatus}
+                    {r.approvalStatus.replace('_', ' ')}
                   </span>
                 </button>
               );
@@ -242,8 +240,9 @@ export default function LoginPage() {
       {/* Main Login Form Card */}
       <div
         className="card"
+        hidden={!!multiRoleUser}
         style={{
-          padding: '2.25rem',
+          padding: 'clamp(1.25rem, 5vw, 2.25rem)',
           borderRadius: 'var(--radius-lg)',
           boxShadow: 'var(--shadow-md)',
           border: '1px solid var(--border-light)',
@@ -330,10 +329,10 @@ export default function LoginPage() {
             </label>
             <input
               id="login-email"
-              type="text"
+              type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@domain.com or admin"
+              placeholder="you@company.com"
               required
               autoComplete="email"
               style={{
@@ -415,7 +414,7 @@ export default function LoginPage() {
                   padding: '0.25rem',
                 }}
               >
-                {showPassword ? '👁️' : '🔒'}
+                <EyeIcon visible={showPassword} />
               </button>
             </div>
           </div>
@@ -495,6 +494,7 @@ export default function LoginPage() {
           </button>
         </form>
 
+        {envConfig.googleAuthEnabled && (<>
         {/* Divider */}
         <div
           style={{
@@ -551,6 +551,8 @@ export default function LoginPage() {
           </svg>
           <span>Continue with Google</span>
         </button>
+
+        </>)}
 
         {/* Verification guidance link */}
         <div

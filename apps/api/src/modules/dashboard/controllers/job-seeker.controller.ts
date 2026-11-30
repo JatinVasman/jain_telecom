@@ -12,7 +12,8 @@ import { RolesGuard } from '../../auth/guards/roles.guard';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { DashboardService } from '../dashboard.service';
-import { RoleType, AuthUser, JobSeekerResumeProfile } from '@rental-platform/types';
+import { RoleType, AuthUser } from '@rental-platform/types';
+import { UpdateResumeDto } from '../dto/dashboard.dto';
 
 @Controller('job-seeker')
 @UseGuards(AuthGuard, RolesGuard)
@@ -34,7 +35,7 @@ export class JobSeekerDashboardController {
   @HttpCode(HttpStatus.OK)
   async updateResume(
     @CurrentUser() user: AuthUser,
-    @Body() body: Partial<JobSeekerResumeProfile>,
+    @Body() body: UpdateResumeDto,
   ) {
     return this.dashboardService.updateResumeProfile(user.id, body);
   }

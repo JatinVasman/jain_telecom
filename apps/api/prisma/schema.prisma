@@ -186,3 +186,40 @@ model AuthAuditLog {
   @@index([createdAt])
   @@map("auth_audit_logs")
 }
+
+// -----------------------------------------------------------------------------
+// Customer Enquiries
+// -----------------------------------------------------------------------------
+
+enum EnquirySource {
+  CONTACT
+  CATEGORY
+  CAREERS
+}
+
+enum EnquiryStatus {
+  NEW
+  REVIEWED
+  QUOTED
+  CLOSED
+}
+
+model Enquiry {
+  id            String        @id @default(uuid())
+  referenceCode String        @unique @map("reference_code")
+  source        EnquirySource
+  status        EnquiryStatus @default(NEW)
+  name          String
+  email         String
+  phone         String?
+  company       String?
+  subject       String
+  message       String
+  details       Json?
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  @@index([status])
+  @@index([createdAt])
+  @@map("enquiries")
+}

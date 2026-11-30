@@ -10,6 +10,7 @@ import {
   DashboardNavGroup,
 } from '../../components/dashboard/DashboardLayout';
 import { DashboardStatCard } from '../../components/dashboard/DashboardStatCard';
+import { EnquiriesPanel } from '../../components/dashboard/EnquiriesPanel';
 import {
   RoleType,
   ApprovalStatus,
@@ -21,6 +22,8 @@ import {
   PartnerReferralItem,
   TechnicianTaskItem,
   AdminAuditLogItem,
+  EnquiryItem,
+  EnquiryStatus,
   ProductListingStatus,
 } from '@rental-platform/types';
 
@@ -42,6 +45,7 @@ export default function SimpleAdminPortalPage() {
   const [referrals, setReferrals] = useState<PartnerReferralItem[]>([]);
   const [tasks, setTasks] = useState<TechnicianTaskItem[]>([]);
   const [auditLogs, setAuditLogs] = useState<AdminAuditLogItem[]>([]);
+  const [enquiries, setEnquiries] = useState<EnquiryItem[]>([]);
 
   // Check admin authorization
   const adminRoles = [
@@ -61,7 +65,7 @@ export default function SimpleAdminPortalPage() {
   const loadData = useCallback(async () => {
     setDataLoading(true);
     try {
-      const [ovData, usersData, prodsData, rentalsData, refsData, tasksData, logsData] =
+      const [ovData, usersData, prodsData, rentalsData, refsData, tasksData, logsData, enquiriesData] =
         await Promise.all([
           dashboardService.getAdminDashboard().catch(() => null),
           dashboardService.getAdminUsers().catch(() => []),
@@ -70,6 +74,7 @@ export default function SimpleAdminPortalPage() {
           dashboardService.getAdminReferrals().catch(() => []),
           dashboardService.getAdminTasks().catch(() => []),
           dashboardService.getAdminAuditLogs().catch(() => []),
+          dashboardService.getAdminEnquiries().catch(() => []),
         ]);
 
       setOverview(ovData);
@@ -79,6 +84,7 @@ export default function SimpleAdminPortalPage() {
       setReferrals(refsData || []);
       setTasks(tasksData || []);
       setAuditLogs(logsData || []);
+      setEnquiries(enquiriesData || []);
     } catch (err) {
       console.error('Failed to load admin dashboard data:', err);
     } finally {
@@ -89,7 +95,7 @@ export default function SimpleAdminPortalPage() {
   useEffect(() => {
     if (!loading) {
       if (!isAuthenticated || !userAdminRole) {
-        router.push('/admin/login');
+        router.replace('/admin/login');
       } else {
         loadData();
       }
@@ -118,6 +124,16 @@ export default function SimpleAdminPortalPage() {
       await loadData();
     } catch (err: any) {
       alert(err?.message || 'Failed to update user status');
+    }
+  };
+
+  const handleEnquiryStatus = async (id: string, status: EnquiryStatus) => {
+    try {
+      const updated = await dashboardService.updateEnquiryStatus(id, status);
+      setEnquiries((prev) => prev.map((e) => (e.id === id ? updated : e)));
+      showFeedback(`${updated.referenceCode} marked as ${status.toLowerCase()}.`);
+    } catch (err: any) {
+      alert(err?.message || 'Failed to update enquiry');
     }
   };
 
@@ -182,6 +198,12 @@ export default function SimpleAdminPortalPage() {
       title: 'MAIN MENU',
       items: [
         { id: 'overview', label: 'Dashboard Overview', icon: '📊' },
+        {
+          id: 'enquiries',
+          label: 'Customer Enquiries',
+          icon: '📨',
+          badge: enquiries.filter((e) => e.status === 'NEW').length || undefined,
+        },
         { id: 'users', label: 'Users & Accounts', icon: '👥', badge: users.length },
         {
           id: 'product-approvals',
@@ -496,6 +518,10 @@ export default function SimpleAdminPortalPage() {
       )}
 
       {/* 2. USERS TAB */}
+      {activeTab === 'enquiries' && (
+        <EnquiriesPanel enquiries={enquiries} onStatusChange={handleEnquiryStatus} />
+      )}
+
       {activeTab === 'users' && (
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.75rem' }}>
@@ -1156,7 +1182,7 @@ export default function SimpleAdminPortalPage() {
                         {log.event.replace(/_/g, ' ')}
                       </div>
                       <div style={{ color: '#64748b', fontSize: '0.8rem' }}>
-                        By: <strong>{log.userEmail}</strong>
+                        By: <strong>{log.userEmail || (log.metadata?.performedBy as string) || 'System'}</strong>
                       </div>
                     </div>
                     <div style={{ color: '#94a3b8', fontSize: '0.75rem' }}>

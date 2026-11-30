@@ -13,7 +13,13 @@ import { AuthGuard } from '../../auth/guards/auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { DashboardService } from '../dashboard.service';
-import { RoleType, ProductListingStatus } from '@rental-platform/types';
+import { AuthUser, RoleType } from '@rental-platform/types';
+import { CurrentUser } from '../../auth/decorators/current-user.decorator';
+import {
+  AddOwnerProductDto,
+  UpdateOwnerProductStatusDto,
+  UpdateRentalRequestDto,
+} from '../dto/dashboard.dto';
 
 @Controller('owner')
 @UseGuards(AuthGuard, RolesGuard)
@@ -22,27 +28,28 @@ export class OwnerDashboardController {
   constructor(private readonly dashboardService: DashboardService) {}
 
   @Get('dashboard')
-  async getDashboard() {
-    return this.dashboardService.getOwnerDashboard();
+  async getDashboard(@CurrentUser() user: AuthUser) {
+    return this.dashboardService.getOwnerDashboard(user.id);
   }
 
   @Get('products')
-  async getProducts() {
-    return this.dashboardService.getOwnerProducts();
+  async getProducts(@CurrentUser() user: AuthUser) {
+    return this.dashboardService.getOwnerProducts(user.id);
   }
 
   @Post('products')
   @HttpCode(HttpStatus.CREATED)
-  async addProduct(@Body() body: any) {
-    return this.dashboardService.addOwnerProduct(body);
+  async addProduct(@CurrentUser() user: AuthUser, @Body() body: AddOwnerProductDto) {
+    return this.dashboardService.addOwnerProduct(body, user.id);
   }
 
   @Patch('products/:id/status')
   async updateProductStatus(
     @Param('id') productId: string,
-    @Body('status') status: ProductListingStatus,
+    @Body() body: UpdateOwnerProductStatusDto,
+    @CurrentUser() user: AuthUser,
   ) {
-    return this.dashboardService.updateOwnerProductStatus(productId, status);
+    return this.dashboardService.updateOwnerProductStatus(productId, body.status, user.id);
   }
 
   @Get('rental-requests')
@@ -53,9 +60,9 @@ export class OwnerDashboardController {
   @Patch('rental-requests/:id/status')
   async updateRentalRequestStatus(
     @Param('id') requestId: string,
-    @Body('status') status: 'ACCEPTED' | 'REJECTED',
+    @Body() body: UpdateRentalRequestDto,
   ) {
-    return this.dashboardService.updateRentalRequestStatus(requestId, status);
+    return this.dashboardService.updateRentalRequestStatus(requestId, body.status);
   }
 
   @Get('earnings')

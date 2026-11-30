@@ -62,7 +62,7 @@ export default function VerifyEmailPage() {
       <div
         className="card"
         style={{
-          padding: '2.5rem',
+          padding: 'clamp(1.25rem, 5vw, 2.5rem)',
           borderRadius: 'var(--radius-lg)',
           boxShadow: 'var(--shadow-md)',
           border: '1px solid var(--border-light)',

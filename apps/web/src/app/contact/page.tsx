@@ -3,6 +3,8 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { Breadcrumb } from '../../components/Breadcrumb';
+import { EnquirySuccess, FormError, HoneypotField } from '../../components/EnquiryFormParts';
+import { submitEnquiry } from '../../services/enquiry.service';
 
 interface FormData {
   name: string;
@@ -29,7 +31,9 @@ export default function ContactPage() {
   });
 
   const [errors, setErrors] = useState<FormErrors>({});
-  const [submissionAttempted, setSubmissionAttempted] = useState(false);
+  const [referenceCode, setReferenceCode] = useState('');
+  const [submitError, setSubmitError] = useState('');
+  const [website, setWebsite] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const validate = (): boolean => {
@@ -67,16 +71,28 @@ export default function ContactPage() {
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validate()) return;
 
     setIsSubmitting(true);
-    // Simulate validation pass and show honest backend status
-    setTimeout(() => {
+    setSubmitError('');
+    try {
+      const result = await submitEnquiry({
+        source: 'CONTACT',
+        name: formData.name.trim(),
+        email: formData.email.trim(),
+        phone: formData.phone.trim() || undefined,
+        subject: formData.requirement.trim(),
+        message: formData.message.trim(),
+        website: website || undefined,
+      });
+      setReferenceCode(result.referenceCode);
+    } catch (err) {
+      setSubmitError((err as Error).message);
+    } finally {
       setIsSubmitting(false);
-      setSubmissionAttempted(true);
-    }, 400);
+    }
   };
 
   const handleResetForm = () => {
@@ -88,7 +104,7 @@ export default function ContactPage() {
       message: '',
     });
     setErrors({});
-    setSubmissionAttempted(false);
+    setReferenceCode('');
   };
 
   return (
@@ -108,7 +124,7 @@ export default function ContactPage() {
         <div
           style={{
             background: '#ffffff',
-            padding: '2.25rem',
+            padding: 'clamp(1.25rem, 4vw, 2.25rem)',
             borderRadius: 'var(--radius-lg)',
             border: '1px solid var(--border-light)',
             boxShadow: 'var(--shadow-sm)',
@@ -121,45 +137,14 @@ export default function ContactPage() {
             Fill out the details below. All fields marked with * are required.
           </p>
 
-          {submissionAttempted ? (
-            <div
-              role="alert"
-              style={{
-                background: '#fef3c7',
-                border: '1px solid #f59e0b',
-                borderRadius: 'var(--radius-md)',
-                padding: '1.5rem',
-                color: '#92400e',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.65rem' }}>
-                <span style={{ fontSize: '1.35rem' }}>⚠️</span>
-                <h3 style={{ fontSize: '1.05rem', fontWeight: 700, margin: 0, color: '#78350f' }}>
-                  Submission Service Integration Incomplete
-                </h3>
-              </div>
-              <p style={{ fontSize: '0.88rem', lineHeight: 1.55, marginBottom: '0.85rem' }}>
-                Your enquiry data was validated locally on your browser:
-              </p>
-              <ul style={{ fontSize: '0.825rem', background: '#ffffff', padding: '0.75rem 1rem 0.75rem 2rem', borderRadius: '6px', border: '1px solid #fde68a', marginBottom: '1rem', color: '#1e293b' }}>
-                <li><strong>Name:</strong> {formData.name}</li>
-                <li><strong>Email:</strong> {formData.email}</li>
-                {formData.phone && <li><strong>Phone:</strong> {formData.phone}</li>}
-                <li><strong>Equipment:</strong> {formData.requirement}</li>
-                <li><strong>Details:</strong> {formData.message}</li>
-              </ul>
-              <p style={{ fontSize: '0.825rem', lineHeight: 1.5, color: '#b45309', marginBottom: '1.25rem' }}>
-                <strong>Technical Notice:</strong> An active backend submission API / CRM dispatch service has not yet been connected to this environment. As required, this integration is clearly identified as incomplete rather than pretending the message was dispatched to an external server.
-              </p>
-              <button
-                type="button"
-                className="btn btn-outline btn-sm"
-                onClick={handleResetForm}
-                style={{ fontSize: '0.825rem' }}
-              >
-                ← Back to Edit Form
-              </button>
-            </div>
+          {referenceCode ? (
+            <EnquirySuccess
+              referenceCode={referenceCode}
+              title="Request received"
+              message="Thank you! Our team will review your requirement and get back to you shortly."
+              actionLabel="Submit another request"
+              onAction={handleResetForm}
+            />
           ) : (
             <form onSubmit={handleSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
               {/* Full Name */}
@@ -173,6 +158,8 @@ export default function ContactPage() {
                   type="text"
                   className="form-input"
                   placeholder="e.g. Rajesh Kumar"
+                  autoComplete="name"
+                  maxLength={100}
                   value={formData.name}
                   onChange={handleChange}
                   aria-required="true"
@@ -197,6 +184,7 @@ export default function ContactPage() {
                   type="email"
                   className="form-input"
                   placeholder="e.g. rajesh@enterprise.in"
+                  autoComplete="email"
                   value={formData.email}
                   onChange={handleChange}
                   aria-required="true"
@@ -221,6 +209,8 @@ export default function ContactPage() {
                   type="tel"
                   className="form-input"
                   placeholder="e.g. +91 98765 43210"
+                  autoComplete="tel"
+                  maxLength={30}
                   value={formData.phone}
                   onChange={handleChange}
                 />
@@ -237,6 +227,7 @@ export default function ContactPage() {
                   type="text"
                   className="form-input"
                   placeholder="e.g. 48-port PoE+ Managed Switch or PTZ 4K CCTV"
+                  maxLength={200}
                   value={formData.requirement}
                   onChange={handleChange}
                   aria-required="true"
@@ -259,6 +250,7 @@ export default function ContactPage() {
                   id="contact-message"
                   name="message"
                   rows={4}
+                  maxLength={4000}
                   className="form-input"
                   placeholder="Tell us about the rental tenure, deployment site, or any specific brand/model requirement..."
                   value={formData.message}
@@ -274,6 +266,9 @@ export default function ContactPage() {
                 )}
               </div>
 
+              <HoneypotField value={website} onChange={setWebsite} />
+              <FormError message={submitError} />
+
               <button
                 type="submit"
                 className="btn btn-primary"
@@ -286,7 +281,7 @@ export default function ContactPage() {
                   gap: '0.5rem',
                 }}
               >
-                {isSubmitting ? 'Validating...' : 'Submit Equipment Request →'}
+                {isSubmitting ? 'Sending…' : 'Submit Equipment Request →'}
               </button>
             </form>
           )}

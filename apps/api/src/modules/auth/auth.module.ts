@@ -15,10 +15,7 @@ import { DatabaseModule } from '../../database/database.module';
     JwtModule.registerAsync({
       imports: [ConfigModule],
       useFactory: async (configService: ConfigService) => ({
-        secret: configService.get<string>(
-          'jwt.secret',
-          'dev-super-secure-rental-jwt-secret-phase3-key-2026',
-        ),
+        secret: configService.getOrThrow<string>('jwt.secret'),
         signOptions: {
           expiresIn: (configService.get<string>('jwt.expiresIn') || '15m') as any,
         },

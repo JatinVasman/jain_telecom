@@ -6,9 +6,7 @@ import { Breadcrumb } from '../../../../components/Breadcrumb';
 import { FEATURED_PRODUCTS } from '../../../../lib/mock-data';
 
 interface ConfirmationProps {
-  params: {
-    product: string;
-  };
+  params: Promise<{ product: string }>;
 }
 
 export const metadata: Metadata = {
@@ -16,8 +14,9 @@ export const metadata: Metadata = {
   description: 'Structural booking summary and reservation schedule.',
 };
 
-export default function ConfirmationPage({ params }: ConfirmationProps) {
-  const item = FEATURED_PRODUCTS.find((p) => p.slug === params.product) ?? FEATURED_PRODUCTS[0];
+export default async function ConfirmationPage({ params }: ConfirmationProps) {
+  const { product } = await params;
+  const item = FEATURED_PRODUCTS.find((p) => p.slug === product) ?? FEATURED_PRODUCTS[0];
   if (!item) {
     notFound();
   }

@@ -80,6 +80,8 @@ export interface AuthResponse {
 
 export interface AuthTokenPayload {
   sub: string;
+  /** Session the token belongs to; revoking the session invalidates the token */
+  sid?: string;
   email: string;
   status: AccountStatus;
   roles: RoleType[];

@@ -4,7 +4,7 @@ import { Transform } from 'class-transformer';
 export class ResetPasswordDto {
   @IsString()
   @IsNotEmpty({ message: 'Reset token is required' })
-  @Transform(({ value }: { value: string }) => value?.trim())
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   token!: string;
 
   @IsString()

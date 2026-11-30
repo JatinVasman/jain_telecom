@@ -16,11 +16,11 @@ export const Breadcrumb: React.FC<BreadcrumbProps> = ({ items }) => {
       <Link href="/">Home</Link>
       {items.map((item, index) => (
         <React.Fragment key={index}>
-          <span className="breadcrumb-separator">/</span>
+          <span className="breadcrumb-separator" aria-hidden="true">/</span>
           {item.href ? (
             <Link href={item.href}>{item.label}</Link>
           ) : (
-            <span className="breadcrumb-current">{item.label}</span>
+            <span className="breadcrumb-current" aria-current="page">{item.label}</span>
           )}
         </React.Fragment>
       ))}

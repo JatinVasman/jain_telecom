@@ -37,7 +37,7 @@ export default function AccountProfilePage() {
       <div
         className="card"
         style={{
-          padding: '2.25rem',
+          padding: 'clamp(1.25rem, 5vw, 2.25rem)',
           borderRadius: 'var(--radius-lg)',
           boxShadow: 'var(--shadow-sm)',
           border: '1px solid var(--border-light)',
@@ -48,7 +48,7 @@ export default function AccountProfilePage() {
           Personal Information & Identity
         </h2>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '1.5rem' }}>
           <div>
             <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)' }}>
               FULL NAME
@@ -142,6 +142,8 @@ export default function AccountProfilePage() {
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '0.5rem',
                   padding: '0.85rem 1rem',
                   borderRadius: 'var(--radius-md)',
                   background: 'var(--bg-subtle)',
@@ -149,7 +151,7 @@ export default function AccountProfilePage() {
                 }}
               >
                 <div>
-                  <span style={{ fontWeight: 700, fontSize: '0.9rem' }}>{r.name}</span>
+                  <span style={{ fontWeight: 700, fontSize: '0.9rem' }}>{r.name.replace(/_/g, ' ')}</span>
                   <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem', marginLeft: '0.75rem' }}>
                     Assigned: {new Date(r.assignedAt).toLocaleDateString()}
                   </span>
@@ -164,7 +166,7 @@ export default function AccountProfilePage() {
                     color: r.approvalStatus === 'APPROVED' ? '#166534' : '#b45309',
                   }}
                 >
-                  {r.approvalStatus}
+                  {r.approvalStatus.replace(/_/g, ' ')}
                 </span>
               </div>
             ))}

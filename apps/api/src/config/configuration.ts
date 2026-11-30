@@ -1,9 +1,34 @@
+import { randomBytes } from 'crypto';
+
+// Used only when JWT_SECRET is absent outside production. Random per process, so it can never
+// be guessed from the source; access tokens are simply re-issued from the session cookie.
+const EPHEMERAL_JWT_SECRET = randomBytes(48).toString('hex');
+
+function resolveJwtSecret(): string {
+  const secret = process.env.JWT_SECRET;
+  if (process.env.NODE_ENV === 'production' && (!secret || secret.length < 32)) {
+    throw new Error('JWT_SECRET must be set to at least 32 characters in production');
+  }
+  return secret || EPHEMERAL_JWT_SECRET;
+}
+
+function resolveTrustProxy(): boolean | number | string {
+  const value = process.env.TRUST_PROXY || 'loopback';
+  if (value === 'true' || value === 'false') return value === 'true';
+  return /^\d+$/.test(value) ? Number(value) : value;
+}
+
 export interface AppConfig {
   nodeEnv: string;
   port: number;
   apiPrefix: string;
   apiUrl: string;
   webUrl: string;
+  trustProxy: boolean | number | string;
+  admin: {
+    email: string;
+    password?: string;
+  };
   database: {
     url: string;
   };
@@ -36,6 +61,7 @@ export interface AppConfig {
     smtpPort?: number;
     smtpUser?: string;
     smtpPass?: string;
+    enquiryNotifyEmail?: string;
   };
 }
 
@@ -45,6 +71,11 @@ export default (): AppConfig => ({
   apiPrefix: process.env.API_PREFIX || 'api/v1',
   apiUrl: process.env.API_URL || 'http://localhost:4000',
   webUrl: process.env.WEB_URL || 'http://localhost:3000',
+  trustProxy: resolveTrustProxy(),
+  admin: {
+    email: (process.env.ADMIN_EMAIL || 'admin@jainsolutions.com').trim().toLowerCase(),
+    password: process.env.ADMIN_PASSWORD || undefined,
+  },
   database: {
     url:
       process.env.DATABASE_URL ||
@@ -60,7 +91,7 @@ export default (): AppConfig => ({
     level: process.env.LOG_LEVEL || 'info',
   },
   jwt: {
-    secret: process.env.JWT_SECRET || 'dev-super-secure-rental-jwt-secret-phase3-key-2026',
+    secret: resolveJwtSecret(),
     expiresIn: process.env.JWT_EXPIRES_IN || '15m',
     refreshExpiresInDays: parseInt(process.env.JWT_REFRESH_DAYS || '7', 10),
   },
@@ -73,11 +104,15 @@ export default (): AppConfig => ({
   },
   email: {
     provider: process.env.EMAIL_PROVIDER || 'console',
-    fromEmail: process.env.EMAIL_FROM || 'noreply@jainsolutions.local',
+    // Most SMTP providers only accept the mailbox you sign in with as the sender
+    fromEmail:
+      process.env.EMAIL_FROM ||
+      (process.env.SMTP_USER?.includes('@') ? process.env.SMTP_USER : 'noreply@jainsolutions.local'),
     fromName: process.env.EMAIL_FROM_NAME || 'Jain Solutions Marketplace',
     smtpHost: process.env.SMTP_HOST || undefined,
-    smtpPort: process.env.SMTP_PORT ? parseInt(process.env.SMTP_PORT, 10) : undefined,
+    smtpPort: parseInt(process.env.SMTP_PORT || '587', 10),
     smtpUser: process.env.SMTP_USER || undefined,
     smtpPass: process.env.SMTP_PASS || undefined,
+    enquiryNotifyEmail: process.env.ENQUIRY_NOTIFY_EMAIL || undefined,
   },
 });

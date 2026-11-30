@@ -7,6 +7,28 @@ import { AccountNav } from '../../../components/AccountNav';
 import { authService } from '../../../services/auth.service';
 import { UserSession } from '@rental-platform/types';
 
+/** "Chrome on Windows" instead of the raw user-agent string */
+function describeDevice(userAgent?: string): string {
+  if (!userAgent) return 'Web browser';
+  const browser =
+    [
+      ['Edg/', 'Edge'],
+      ['OPR/', 'Opera'],
+      ['Firefox/', 'Firefox'],
+      ['Chrome/', 'Chrome'],
+      ['Safari/', 'Safari'],
+    ].find(([token]) => userAgent.includes(token as string))?.[1] ?? 'Web browser';
+  const system = [
+    ['Android', 'Android'],
+    ['iPhone', 'iPhone'],
+    ['iPad', 'iPad'],
+    ['Windows', 'Windows'],
+    ['Mac OS', 'macOS'],
+    ['Linux', 'Linux'],
+  ].find(([token]) => userAgent.includes(token as string))?.[1];
+  return system ? `${browser} on ${system}` : browser;
+}
+
 export default function AccountSessionsPage() {
   const { user, loading, isAuthenticated } = useAuth();
   const [sessions, setSessions] = useState<UserSession[]>([]);
@@ -57,7 +79,7 @@ export default function AccountSessionsPage() {
   if (!isAuthenticated || !user) {
     return (
       <div className="page-container" style={{ maxWidth: '600px', padding: '4rem 1.5rem', textAlign: 'center' }}>
-        <div className="card" style={{ padding: '2.5rem', background: '#fff' }}>
+        <div className="card" style={{ padding: 'clamp(1.25rem, 5vw, 2.5rem)', background: '#fff' }}>
           <h2>Authentication Required</h2>
           <p>Please log in to manage your active sessions.</p>
           <Link href="/login" className="btn btn-primary">
@@ -75,7 +97,7 @@ export default function AccountSessionsPage() {
       <div
         className="card"
         style={{
-          padding: '2.25rem',
+          padding: 'clamp(1.25rem, 5vw, 2.25rem)',
           borderRadius: 'var(--radius-lg)',
           boxShadow: 'var(--shadow-sm)',
           border: '1px solid var(--border-light)',
@@ -134,7 +156,7 @@ export default function AccountSessionsPage() {
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginTop: '1.25rem' }}>
-            {sessions.map((s, index) => (
+            {sessions.map((s) => (
               <div
                 key={s.id}
                 style={{
@@ -152,19 +174,20 @@ export default function AccountSessionsPage() {
                 <div>
                   <div style={{ fontWeight: 600, fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                     <span>💻</span>
-                    <span>{s.userAgent || 'Web Browser Session'}</span>
-                    {index === 0 && (
+                    <span>{describeDevice(s.userAgent)}</span>
+                    {s.isCurrent && (
                       <span
                         style={{
                           fontSize: '0.7rem',
                           background: 'var(--teal-100)',
                           color: 'var(--teal-800)',
                           padding: '0.1rem 0.4rem',
+                          whiteSpace: 'nowrap',
                           borderRadius: '4px',
                           fontWeight: 700,
                         }}
                       >
-                        Recent
+                        This device
                       </span>
                     )}
                   </div>
@@ -175,7 +198,7 @@ export default function AccountSessionsPage() {
                   </div>
                 </div>
 
-                <button
+                {!s.isCurrent && <button
                   type="button"
                   onClick={() => handleRevoke(s.id)}
                   disabled={revokingId === s.id}
@@ -187,8 +210,8 @@ export default function AccountSessionsPage() {
                     cursor: revokingId === s.id ? 'not-allowed' : 'pointer',
                   }}
                 >
-                  {revokingId === s.id ? 'Revoking...' : 'Revoke Session'}
-                </button>
+                  {revokingId === s.id ? 'Signing out...' : 'Sign out device'}
+                </button>}
               </div>
             ))}
           </div>

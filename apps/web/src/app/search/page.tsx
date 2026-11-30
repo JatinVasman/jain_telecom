@@ -1,11 +1,12 @@
 import { redirect } from 'next/navigation';
 
-export default function SearchPage({
+export default async function SearchPage({
   searchParams,
 }: {
-  searchParams?: { q?: string; search?: string };
+  searchParams: Promise<{ q?: string; search?: string }>;
 }) {
-  const query = searchParams?.q || searchParams?.search || '';
+  const { q, search } = await searchParams;
+  const query = q || search || '';
   if (query) {
     redirect(`/categories?q=${encodeURIComponent(query)}`);
   }

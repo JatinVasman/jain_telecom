@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { EyeIcon } from '../../components/EyeIcon';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { authService } from '../../services/auth.service';
 
@@ -70,7 +71,7 @@ export default function ResetPasswordPage() {
       <div
         className="card"
         style={{
-          padding: '2.5rem',
+          padding: 'clamp(1.25rem, 5vw, 2.5rem)',
           borderRadius: 'var(--radius-lg)',
           boxShadow: 'var(--shadow-md)',
           border: '1px solid var(--border-light)',
@@ -241,7 +242,7 @@ export default function ResetPasswordPage() {
                     padding: '0.25rem',
                   }}
                 >
-                  {showPassword ? '👁️' : '🔒'}
+                  <EyeIcon visible={showPassword} />
                 </button>
               </div>
 

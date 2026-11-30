@@ -74,7 +74,7 @@ export default function AccountSecurityPage() {
   if (!isAuthenticated || !user) {
     return (
       <div className="page-container" style={{ maxWidth: '600px', padding: '4rem 1.5rem', textAlign: 'center' }}>
-        <div className="card" style={{ padding: '2.5rem', background: '#fff' }}>
+        <div className="card" style={{ padding: 'clamp(1.25rem, 5vw, 2.5rem)', background: '#fff' }}>
           <h2>Authentication Required</h2>
           <p>Please log in to manage your security settings.</p>
           <Link href="/login" className="btn btn-primary">
@@ -92,7 +92,7 @@ export default function AccountSecurityPage() {
       <div
         className="card"
         style={{
-          padding: '2.25rem',
+          padding: 'clamp(1.25rem, 5vw, 2.25rem)',
           borderRadius: 'var(--radius-lg)',
           boxShadow: 'var(--shadow-sm)',
           border: '1px solid var(--border-light)',

@@ -4,10 +4,10 @@ import {
   Injectable,
   UnauthorizedException,
   ForbiddenException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
-import { ConfigService } from '@nestjs/config';
 import { Request } from 'express';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { AuthService } from '../auth.service';
@@ -18,7 +18,6 @@ export class AuthGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly jwtService: JwtService,
-    private readonly configService: ConfigService,
     private readonly authService: AuthService,
   ) {}
 
@@ -40,8 +39,12 @@ export class AuthGuard implements CanActivate {
     }
 
     try {
-      const secret = this.configService.get<string>('jwt.secret', 'dev-super-secure-rental-jwt-secret-phase3-key-2026');
-      const payload = await this.jwtService.verifyAsync<AuthTokenPayload>(token, { secret });
+      const payload = await this.jwtService.verifyAsync<AuthTokenPayload>(token);
+
+      // Revoking a session (logout, password change, "sign out device") takes effect immediately
+      if (!payload.sid || !(await this.authService.isSessionActive(payload.sid))) {
+        throw new UnauthorizedException('Session has been revoked');
+      }
 
       const user = await this.authService.getUserById(payload.sub);
       if (!user) {
@@ -56,11 +59,15 @@ export class AuthGuard implements CanActivate {
         throw new ForbiddenException('This account has been deactivated.');
       }
 
+      if (user.status !== AccountStatus.ACTIVE) {
+        throw new ForbiddenException('Please verify your email address to continue.');
+      }
+
       // Attach authenticated user to request
-      (request as any).user = user;
+      Object.assign(request, { user, sessionId: payload.sid });
       return true;
     } catch (err: unknown) {
-      if (err instanceof ForbiddenException) {
+      if (err instanceof ForbiddenException || err instanceof ServiceUnavailableException) {
         throw err;
       }
       throw new UnauthorizedException('Invalid or expired authentication session');

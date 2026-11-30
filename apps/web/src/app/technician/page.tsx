@@ -23,7 +23,8 @@ import {
 
 export default function FieldTechnicianDashboardPage() {
   const router = useRouter();
-  const { user, isAuthenticated, loading } = useAuth();
+  const { user, isAuthenticated, loading, hasRole, isRoleApproved, getRoleLandingUrl } = useAuth();
+  const canAccess = hasRole(RoleType.FREELANCER) || isRoleApproved(RoleType.SUPER_ADMIN);
 
   const [activeTab, setActiveTab] = useState('overview');
   const [dataLoading, setDataLoading] = useState(true);
@@ -62,12 +63,14 @@ export default function FieldTechnicianDashboardPage() {
   useEffect(() => {
     if (!loading) {
       if (!isAuthenticated) {
-        router.push('/login');
+        router.replace('/login');
+      } else if (!canAccess) {
+        router.replace(getRoleLandingUrl(user));
       } else {
         loadTechnicianData();
       }
     }
-  }, [loading, isAuthenticated, router, loadTechnicianData]);
+  }, [loading, isAuthenticated, canAccess, user, router, getRoleLandingUrl, loadTechnicianData]);
 
   if (loading || dataLoading) {
     return (

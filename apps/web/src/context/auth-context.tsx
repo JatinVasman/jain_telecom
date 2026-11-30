@@ -9,6 +9,7 @@ import {
   AccountStatus,
 } from '@rental-platform/types';
 import { authService, LoginPayload, RegisterPayload } from '../services/auth.service';
+import { hasSessionHint, HttpError, setSessionHint } from '../lib/http';
 
 interface AuthContextType {
   user: AuthUser | null;
@@ -16,7 +17,7 @@ interface AuthContextType {
   isAuthenticated: boolean;
   login: (payload: LoginPayload) => Promise<{ requiresVerification: boolean; user?: AuthUser; redirectUrl?: string }>;
   adminLogin: (payload: LoginPayload) => Promise<{ requiresVerification: boolean; user?: AuthUser; redirectUrl?: string }>;
-  register: (payload: RegisterPayload) => Promise<{ requiresVerification: boolean; email: string; message: string }>;
+  register: (payload: RegisterPayload) => Promise<{ requiresVerification: boolean; email: string; message: string; emailSent: boolean }>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
   hasRole: (role: RoleType) => boolean;
@@ -71,83 +72,61 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const refreshUser = useCallback(async () => {
     try {
       const response = await authService.getMe();
-      if (response && response.user) {
-        setUser(response.user);
-      } else {
-        setUser(null);
-      }
-    } catch {
+      setUser(response?.user ?? null);
+      if (response?.user) setSessionHint(true);
+    } catch (err) {
       setUser(null);
+      if (err instanceof HttpError && err.status === 401) setSessionHint(false);
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    refreshUser();
+    if (hasSessionHint()) void refreshUser();
+    else setLoading(false);
   }, [refreshUser]);
 
-  const login = async (payload: LoginPayload) => {
-    setLoading(true);
-    try {
-      const result = await authService.login(payload);
+  const login = useCallback(async (payload: LoginPayload) => {
+    const result = await authService.login(payload);
 
-      if (result.requiresVerification) {
-        setUser(result.user || null);
-        return {
-          requiresVerification: true,
-          user: result.user,
-          redirectUrl: `/verification-pending?email=${encodeURIComponent(payload.email)}`,
-        };
-      }
-
-      setUser(result.user);
-      const landingUrl = getRoleLandingUrl(result.user);
+    if (result.requiresVerification) {
       return {
-        requiresVerification: false,
+        requiresVerification: true,
         user: result.user,
-        redirectUrl: landingUrl,
+        redirectUrl: `/verification-pending?email=${encodeURIComponent(payload.email)}`,
       };
-    } finally {
-      setLoading(false);
     }
-  };
 
-  const adminLogin = async (payload: LoginPayload) => {
-    setLoading(true);
-    try {
-      const result = await authService.adminLogin(payload);
-      setUser(result.user);
-      return {
-        requiresVerification: false,
-        user: result.user,
-        redirectUrl: '/admin',
-      };
-    } finally {
-      setLoading(false);
-    }
-  };
+    setSessionHint(true);
+    setUser(result.user);
+    return {
+      requiresVerification: false,
+      user: result.user,
+      redirectUrl: getRoleLandingUrl(result.user),
+    };
+  }, []);
 
-  const register = async (payload: RegisterPayload) => {
-    setLoading(true);
-    try {
-      const result = await authService.register(payload);
-      return result;
-    } finally {
-      setLoading(false);
-    }
-  };
+  const adminLogin = useCallback(async (payload: LoginPayload) => {
+    const result = await authService.adminLogin(payload);
+    setSessionHint(true);
+    setUser(result.user);
+    return { requiresVerification: false, user: result.user, redirectUrl: '/admin' };
+  }, []);
 
-  const logout = async () => {
+  const register = useCallback((payload: RegisterPayload) => authService.register(payload), []);
+
+  const logout = useCallback(async () => {
     try {
       await authService.logout();
     } catch (err) {
       console.warn('Logout API error:', err);
     } finally {
+      setSessionHint(false);
       setUser(null);
       router.push('/login');
     }
-  };
+  }, [router]);
 
   const hasRole = useCallback(
     (role: RoleType): boolean => {
@@ -183,7 +162,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isRoleApproved,
       getRoleLandingUrl,
     }),
-    [user, loading, isAuthenticated, hasRole, isRoleApproved, refreshUser, logout],
+    [
+      user,
+      loading,
+      isAuthenticated,
+      login,
+      adminLogin,
+      register,
+      logout,
+      refreshUser,
+      hasRole,
+      isRoleApproved,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

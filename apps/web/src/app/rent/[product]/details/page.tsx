@@ -6,9 +6,7 @@ import { Breadcrumb } from '../../../../components/Breadcrumb';
 import { FEATURED_PRODUCTS } from '../../../../lib/mock-data';
 
 interface RentalDetailsProps {
-  params: {
-    product: string;
-  };
+  params: Promise<{ product: string }>;
 }
 
 export const metadata: Metadata = {
@@ -16,8 +14,9 @@ export const metadata: Metadata = {
   description: 'Configure dates, tenure, and delivery options for equipment rental.',
 };
 
-export default function RentalDetailsPage({ params }: RentalDetailsProps) {
-  const item = FEATURED_PRODUCTS.find((p) => p.slug === params.product) ?? FEATURED_PRODUCTS[0];
+export default async function RentalDetailsPage({ params }: RentalDetailsProps) {
+  const { product } = await params;
+  const item = FEATURED_PRODUCTS.find((p) => p.slug === product) ?? FEATURED_PRODUCTS[0];
   if (!item) {
     notFound();
   }

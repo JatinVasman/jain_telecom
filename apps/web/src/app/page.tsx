@@ -2,21 +2,20 @@ import React from 'react';
 import Link from 'next/link';
 import { PromoBanner } from '../components/PromoBanner';
 import { ProductGrid } from '../components/ProductGrid';
-import { PopularEquipmentSection } from '../components/PopularEquipmentSection';
 import { CompaniesSection } from '../components/CompaniesSection';
 import { HowItWorksSection } from '../components/HowItWorksSection';
 
 export default function HomePage() {
   return (
     <div>
+      <h1 className="visually-hidden">
+        Jain Solutions — CCTV, networking, power and IT equipment for rent and purchase
+      </h1>
       {/* Promotional Carousel */}
       <PromoBanner />
 
       {/* Product & Category Browsing Grid in Hero Section */}
       <ProductGrid />
-
-      {/* Organized & Limited Popular Equipment Rentals */}
-      <PopularEquipmentSection />
 
       {/* Verified Enterprise Manufacturers & Brands Directory Showcase */}
       <CompaniesSection />
@@ -103,46 +102,22 @@ export default function HomePage() {
       {/* 8. Become a Product Owner / Partner CTA */}
       <section className="section-block">
         <div className="page-container">
-          <div
-            style={{
-              background: 'linear-gradient(135deg, #f0f7ff 0%, #e0effe 100%)',
-              border: '1px solid #bfdbfe',
-              borderRadius: 'var(--radius-lg)',
-              padding: '3.5rem 2rem',
-              textAlign: 'center',
-            }}
-          >
+          <div className="home-owner-cta-box">
             <span className="section-tag">Monetize Your Assets</span>
-            <h2
-              style={{
-                fontSize: '2.25rem',
-                color: 'var(--text-title)',
-                marginBottom: '1rem',
-                fontWeight: 700,
-              }}
-            >
+            <h2 className="home-owner-cta-title">
               Own High-Value Equipment? Turn Idle Inventory into Yield.
             </h2>
-            <p
-              style={{
-                color: 'var(--text-muted)',
-                maxWidth: '640px',
-                margin: '0 auto 2rem',
-                fontSize: '1.05rem',
-              }}
-            >
+            <p className="home-owner-cta-desc">
               List your generators, cameras, tools, or machinery on the marketplace. We handle
               client discovery, logistics, and payout settlements.
             </p>
-            <div
-              style={{ display: 'flex', justifyContent: 'center', gap: '1rem', flexWrap: 'wrap' }}
-            >
-              <a href="#featured-equipment" className="btn btn-primary btn-lg">
+            <div className="home-owner-cta-actions">
+              <Link href="/register?role=PRODUCT_OWNER" className="btn btn-primary btn-lg">
                 Become a Product Owner
-              </a>
-              <a href="#how-it-works" className="btn btn-secondary btn-lg">
+              </Link>
+              <Link href="/register?role=PARTNER" className="btn btn-secondary btn-lg">
                 Join Referral Partner Network
-              </a>
+              </Link>
             </div>
           </div>
         </div>

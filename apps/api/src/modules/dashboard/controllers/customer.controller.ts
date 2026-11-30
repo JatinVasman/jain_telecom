@@ -13,6 +13,7 @@ import { AuthGuard } from '../../auth/guards/auth.guard';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { DashboardService } from '../dashboard.service';
 import { AuthUser } from '@rental-platform/types';
+import { AddAddressDto, ReportIssueDto, RequestExtensionDto } from '../dto/dashboard.dto';
 
 @Controller('customer')
 @UseGuards(AuthGuard)
@@ -36,7 +37,7 @@ export class CustomerDashboardController {
 
   @Post('addresses')
   @HttpCode(HttpStatus.CREATED)
-  async addAddress(@CurrentUser() user: AuthUser, @Body() body: any) {
+  async addAddress(@CurrentUser() user: AuthUser, @Body() body: AddAddressDto) {
     return this.dashboardService.addCustomerAddress(user.id, body);
   }
 
@@ -44,17 +45,17 @@ export class CustomerDashboardController {
   @HttpCode(HttpStatus.OK)
   async requestExtension(
     @Param('id') rentalId: string,
-    @Body('days') days: number,
+    @Body() body: RequestExtensionDto,
   ) {
-    return this.dashboardService.requestRentalExtension(rentalId, days || 7);
+    return this.dashboardService.requestRentalExtension(rentalId, body.days);
   }
 
   @Post('rentals/:id/issue')
   @HttpCode(HttpStatus.OK)
   async reportIssue(
     @Param('id') rentalId: string,
-    @Body('issue') issue: string,
+    @Body() body: ReportIssueDto,
   ) {
-    return this.dashboardService.reportRentalIssue(rentalId, issue);
+    return this.dashboardService.reportRentalIssue(rentalId, body.issue);
   }
 }

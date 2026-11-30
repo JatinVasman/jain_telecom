@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 
 type HeroSlideType =
@@ -156,9 +157,15 @@ const HERO_SLIDES: HeroSlideType[] = [
 export const PromoBanner: React.FC = () => {
   const [active, setActive] = useState<number>(0);
   const [isPaused, setIsPaused] = useState<boolean>(false);
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const touchStartX = useRef<number | null>(null);
 
   const totalSlides = HERO_SLIDES.length;
+
+  // Slide images load only once they are current or next, instead of all nine up front
+  const [loadedSlides, setLoadedSlides] = useState<ReadonlySet<number>>(() => new Set([0]));
+  useEffect(() => {
+    setLoadedSlides((prev) => new Set(prev).add(active).add((active + 1) % totalSlides));
+  }, [active, totalSlides]);
 
   const prev = useCallback(() => {
     setActive((curr) => (curr - 1 + totalSlides) % totalSlides);
@@ -184,22 +191,24 @@ export const PromoBanner: React.FC = () => {
     [prev, next]
   );
 
-  // Autoplay (6.5s) with pause on hover/focus and reduced-motion support
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    const start = touchStartX.current;
+    touchStartX.current = null;
+    const end = e.changedTouches[0]?.clientX;
+    if (start === null || end === undefined || Math.abs(end - start) < 45) return;
+    if (end < start) next();
+    else prev();
+  };
+
+  // Autoplay (5.5s) with pause on hover, keyboard focus and reduced motion
   useEffect(() => {
-    if (isPaused) return;
+    if (isPaused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-    if (typeof window !== 'undefined') {
-      const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-      if (mediaQuery.matches) return;
-    }
-
-    timerRef.current = setTimeout(() => {
+    const timer = setTimeout(() => {
       setActive((curr) => (curr + 1) % totalSlides);
-    }, 6500);
+    }, 5500);
 
-    return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
-    };
+    return () => clearTimeout(timer);
   }, [active, isPaused, totalSlides]);
 
   return (
@@ -216,6 +225,10 @@ export const PromoBanner: React.FC = () => {
           onMouseLeave={() => setIsPaused(false)}
           onFocus={() => setIsPaused(true)}
           onBlur={() => setIsPaused(false)}
+          onTouchStart={(e) => {
+            touchStartX.current = e.touches[0]?.clientX ?? null;
+          }}
+          onTouchEnd={handleTouchEnd}
         >
           {/* Smooth horizontal track holding all six slides */}
           <div
@@ -238,11 +251,14 @@ export const PromoBanner: React.FC = () => {
                     aria-label={slide.ariaLabel}
                     aria-hidden={!isCurrent}
                   >
-                    <img
+                    <Image
                       src={slide.image}
                       alt="Jain Solutions enterprise telecom, CCTV cameras, switches, and networking equipment"
                       className="hero-slide-bg"
-                      loading={idx === 0 ? 'eager' : 'lazy'}
+                      width={1400}
+                      height={500}
+                      sizes="(max-width: 1440px) 100vw, 1400px"
+                      priority
                     />
                     <div className="hero-slide-1-overlay" aria-hidden="true" />
                     <div className="hero-slide-1-content">
@@ -313,12 +329,16 @@ export const PromoBanner: React.FC = () => {
 
                       {/* Right Zone: Equipment Visual Showcase */}
                       <div className="promo-visual">
-                        <img
-                          src={slide.image}
-                          alt={slide.headline}
-                          className="promo-visual-img"
-                          loading="lazy"
-                        />
+                        {loadedSlides.has(idx) && (
+                          <Image
+                            src={slide.image}
+                            alt=""
+                            className="promo-visual-img"
+                            width={800}
+                            height={500}
+                            sizes="(max-width: 1024px) 50vw, 640px"
+                          />
+                        )}
                         <div className="promo-visual-fade" aria-hidden="true" />
                       </div>
                     </div>
@@ -336,12 +356,16 @@ export const PromoBanner: React.FC = () => {
                   aria-label={slide.ariaLabel}
                   aria-hidden={!isCurrent}
                 >
-                  <img
-                    src={slide.image}
-                    alt="Professional customer considering telecom and security equipment on laptop"
-                    className="hero-slide-bg hero-slide-2-bg"
-                    loading="lazy"
-                  />
+                  {loadedSlides.has(idx) && (
+                    <Image
+                      src={slide.image}
+                      alt=""
+                      className="hero-slide-bg hero-slide-2-bg"
+                      width={1400}
+                      height={500}
+                      sizes="(max-width: 1440px) 100vw, 1400px"
+                    />
+                  )}
                   <div className="hero-slide-2-overlay" aria-hidden="true" />
                   <div className="hero-slide-2-content">
                     <h2 className="hero-slide-2-headline">{slide.headline}</h2>

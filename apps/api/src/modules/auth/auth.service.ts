@@ -6,11 +6,15 @@ import {
   BadRequestException,
   NotFoundException,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { EmailService } from './email.service';
 import { RegisterDto } from './dto/register.dto';
@@ -68,6 +72,23 @@ interface InMemorySession {
   updatedAt: Date;
 }
 
+export const ADMIN_ROLES: RoleType[] = [
+  RoleType.SUPER_ADMIN,
+  RoleType.ADMIN,
+  RoleType.OPERATIONS,
+  RoleType.CATALOGUE_MANAGER,
+  RoleType.FINANCE,
+  RoleType.HR,
+  RoleType.CUSTOMER_SUPPORT,
+];
+
+const MAX_FAILED_ATTEMPTS = 5;
+const LOCKOUT_MS = 5 * 60 * 1000;
+const MAX_TRACKED_KEYS = 10_000;
+
+// Compared against when an account does not exist, so response time does not reveal it.
+const DUMMY_PASSWORD_HASH = bcrypt.hashSync(crypto.randomBytes(16).toString('hex'), 12);
+
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
@@ -87,7 +108,35 @@ export class AuthService {
     private readonly configService: ConfigService,
     private readonly emailService: EmailService,
   ) {
-    this.seedDefaultRoles().then(() => this.seedDefaultAdmin());
+    void this.seedDefaultRoles().then(() => this.seedDefaultAdmin());
+  }
+
+  private get isProduction(): boolean {
+    return this.configService.get<string>('nodeEnv') === 'production';
+  }
+
+  /**
+   * The in-memory store is a development convenience only. In production a missing
+   * database must fail loudly instead of silently creating accounts that vanish on restart.
+   */
+  private async isDatabaseReady(): Promise<boolean> {
+    const healthy = await this.prisma.isHealthy();
+    if (!healthy && this.isProduction) {
+      throw new ServiceUnavailableException(
+        'The service is temporarily unavailable. Please try again shortly.',
+      );
+    }
+    return healthy;
+  }
+
+  private handleDatabaseFailure(operation: string, err: unknown): void {
+    if (err instanceof HttpException) throw err;
+    this.logger.warn(`PostgreSQL ${operation} failed: ${(err as Error).message}`);
+    if (this.isProduction) {
+      throw new ServiceUnavailableException(
+        'The service is temporarily unavailable. Please try again shortly.',
+      );
+    }
   }
 
   private hashToken(raw: string): string {
@@ -104,19 +153,26 @@ export class AuthService {
 
     if (record.lockedUntil > Date.now()) {
       const waitSeconds = Math.ceil((record.lockedUntil - Date.now()) / 1000);
-      throw new ForbiddenException(
+      throw new HttpException(
         `Too many failed attempts. Please wait ${waitSeconds} seconds before trying again.`,
+        HttpStatus.TOO_MANY_REQUESTS,
       );
     }
+
+    // An expired lock starts a fresh attempt window
+    if (record.lockedUntil > 0) this.failedAttempts.delete(key);
   }
 
   private recordFailedAttempt(key: string): void {
     const record = this.failedAttempts.get(key) || { count: 0, lockedUntil: 0 };
     record.count += 1;
-    if (record.count >= 5) {
-      // Lock out for 5 minutes after 5 consecutive failures
-      record.lockedUntil = Date.now() + 5 * 60 * 1000;
+    if (record.count >= MAX_FAILED_ATTEMPTS) {
+      record.lockedUntil = Date.now() + LOCKOUT_MS;
       this.logger.warn(`Rate limit triggered for key ${key}. Temporary lock applied.`);
+    }
+    if (this.failedAttempts.size >= MAX_TRACKED_KEYS && !this.failedAttempts.has(key)) {
+      const oldest = this.failedAttempts.keys().next().value;
+      if (oldest !== undefined) this.failedAttempts.delete(oldest);
     }
     this.failedAttempts.set(key, record);
   }
@@ -130,8 +186,7 @@ export class AuthService {
    */
   private async seedDefaultRoles() {
     try {
-      const isHealthy = await this.prisma.isHealthy();
-      if (!isHealthy) return;
+      if (!(await this.prisma.isHealthy())) return;
 
       const roles = Object.values(RoleType);
       for (const roleName of roles) {
@@ -155,28 +210,38 @@ export class AuthService {
   }
 
   /**
-   * Seed baseline Super Administrator in DB or in-memory fallback
+   * Create the initial Super Administrator from ADMIN_EMAIL / ADMIN_PASSWORD.
+   * An existing account is never modified, so a changed password survives restarts.
    */
   private async seedDefaultAdmin() {
     try {
-      const defaultAdminEmail = this.configService.get<string>(
-        'admin.defaultEmail',
-        'admin@jainsolutions.com',
-      );
-      const defaultAdminPass = this.configService.get<string>(
-        'admin.defaultPassword',
-        'admin',
-      );
+      const email = this.configService.get<string>('admin.email', 'admin@jainsolutions.com');
+      const configuredPassword = this.configService.get<string>('admin.password');
+
+      if (!configuredPassword && this.isProduction) {
+        this.logger.log('ADMIN_PASSWORD is not set; skipping administrator bootstrap.');
+        return;
+      }
+
+      if (await this.findUserByEmail(email)) return;
+
+      const password = configuredPassword || crypto.randomBytes(12).toString('base64url');
       await this.provisionAdminUser({
-        email: defaultAdminEmail,
+        email,
         name: 'Platform Super Administrator',
-        password: defaultAdminPass,
+        password,
         role: RoleType.SUPER_ADMIN,
-        phone: '+91 99999 00000',
       });
-      this.logger.log(`Default administrator ready: ${defaultAdminEmail} (password: ${defaultAdminPass})`);
+
+      if (configuredPassword) {
+        this.logger.log(`Administrator account ready: ${email}`);
+      } else if (this.configService.get<string>('nodeEnv') === 'development') {
+        this.logger.warn(
+          `ADMIN_PASSWORD is not set. Temporary development administrator: ${email} / ${password}`,
+        );
+      }
     } catch (err: unknown) {
-      this.logger.warn(`Failed to seed default administrator: ${(err as Error).message}`);
+      this.logger.warn(`Failed to seed administrator: ${(err as Error).message}`);
     }
   }
 
@@ -190,24 +255,14 @@ export class AuthService {
     role: RoleType;
     phone?: string;
   }): Promise<{ id: string; email: string; role: RoleType }> {
-    const adminRoles: RoleType[] = [
-      RoleType.SUPER_ADMIN,
-      RoleType.ADMIN,
-      RoleType.OPERATIONS,
-      RoleType.CATALOGUE_MANAGER,
-      RoleType.FINANCE,
-      RoleType.HR,
-      RoleType.CUSTOMER_SUPPORT,
-    ];
-
-    if (!adminRoles.includes(params.role)) {
+    if (!ADMIN_ROLES.includes(params.role)) {
       throw new BadRequestException(`Role ${params.role} is not a valid administrative role`);
     }
 
     const normalizedEmail = params.email.trim().toLowerCase();
     const existing = await this.findUserWithRolesByEmail(normalizedEmail);
     const passwordHash = await bcrypt.hash(params.password, 12);
-    const isHealthy = await this.prisma.isHealthy();
+    const isHealthy = await this.isDatabaseReady();
 
     if (existing) {
       // If user already exists, ensure the admin role is attached and approved
@@ -248,8 +303,8 @@ export class AuthService {
               passwordHash,
             },
           });
-        } catch {
-          // fallback
+        } catch (err: unknown) {
+          this.handleDatabaseFailure('admin provisioning', err);
         }
       }
 
@@ -312,7 +367,7 @@ export class AuthService {
         });
         return { id: createdUser.id, email: createdUser.email, role: params.role };
       } catch (err: unknown) {
-        this.logger.warn(`PostgreSQL admin provisioning fallback: ${(err as Error).message}`);
+        this.handleDatabaseFailure('admin provisioning', err);
       }
     }
 
@@ -350,7 +405,12 @@ export class AuthService {
     dto: RegisterDto,
     ipAddress?: string,
     userAgent?: string,
-  ): Promise<{ message: string; requiresVerification: boolean; email: string }> {
+  ): Promise<{
+    message: string;
+    requiresVerification: boolean;
+    email: string;
+    emailSent: boolean;
+  }> {
     if (dto.password !== dto.confirmPassword) {
       throw new BadRequestException('Passwords do not match');
     }
@@ -376,7 +436,7 @@ export class AuthService {
     const tokenHash = this.hashToken(rawVerificationToken);
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
 
-    const isHealthy = await this.prisma.isHealthy();
+    const isHealthy = await this.isDatabaseReady();
 
     if (isHealthy) {
       try {
@@ -421,20 +481,12 @@ export class AuthService {
           },
         });
 
-        await this.emailService.sendVerificationEmail(
-          createdUser.email,
-          createdUser.name,
-          rawVerificationToken,
-        );
-
-        return {
-          message:
-            'Registration successful! Please check your email to verify your account before accessing protected services.',
-          requiresVerification: true,
-          email: createdUser.email,
-        };
+        return this.completeRegistration(createdUser, rawVerificationToken);
       } catch (err: unknown) {
-        this.logger.warn(`PostgreSQL registration fallback: ${(err as Error).message}`);
+        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+          throw new ConflictException('An account with this email address already exists');
+        }
+        this.handleDatabaseFailure('registration', err);
       }
     }
 
@@ -472,17 +524,22 @@ export class AuthService {
       createdAt: new Date(),
     });
 
-    await this.emailService.sendVerificationEmail(
-      inMemoryUser.email,
-      inMemoryUser.name,
-      rawVerificationToken,
-    );
+    return this.completeRegistration(inMemoryUser, rawVerificationToken);
+  }
 
+  private async completeRegistration(user: { email: string; name: string }, rawToken: string) {
+    const emailSent = await this.emailService.sendVerificationEmail(
+      user.email,
+      user.name,
+      rawToken,
+    );
     return {
-      message:
-        'Registration successful! Please check your email to verify your account before accessing protected services.',
+      message: emailSent
+        ? 'Registration successful! Please check your email to verify your account before accessing protected services.'
+        : 'Your account was created, but we could not send the verification email. Please request a new link.',
       requiresVerification: true,
-      email: inMemoryUser.email,
+      email: user.email,
+      emailSent,
     };
   }
 
@@ -494,29 +551,14 @@ export class AuthService {
     ipAddress?: string,
     userAgent?: string,
   ): Promise<{ response: AuthResponse; rawSessionToken: string }> {
-    const normalizedEmail = dto.email.trim().toLowerCase();
-    const queryEmail = normalizedEmail === 'admin' ? 'admin@jainsolutions.com' : normalizedEmail;
-    const rateLimitKey = `${ipAddress || 'unknown'}:${queryEmail}`;
-    this.checkRateLimit(rateLimitKey);
-
-    const user = await this.findUserWithRolesByEmail(queryEmail);
-    if (!user || !user.passwordHash) {
-      this.recordFailedAttempt(rateLimitKey);
-      throw new UnauthorizedException('Invalid email or password');
-    }
-
-    let passwordValid = await bcrypt.compare(dto.password, user.passwordHash);
-    if (
-      !passwordValid &&
-      (user.email.toLowerCase() === 'admin@jainsolutions.com' || user.email.toLowerCase() === 'admin') &&
-      (dto.password === 'admin' || dto.password === 'Admin@JainSolutions2026!')
-    ) {
-      passwordValid = true;
-    }
-    if (!passwordValid) {
-      this.recordFailedAttempt(rateLimitKey);
-      throw new UnauthorizedException('Invalid email or password');
-    }
+    const email = dto.email.trim().toLowerCase();
+    const rateLimitKey = `${ipAddress || 'unknown'}:${email}`;
+    const user = await this.verifyCredentials(
+      email,
+      dto.password,
+      rateLimitKey,
+      'Invalid email or password',
+    );
 
     // Account status checks
     if (user.status === AccountStatus.SUSPENDED) {
@@ -527,6 +569,8 @@ export class AuthService {
     if (user.status === AccountStatus.DEACTIVATED) {
       throw new ForbiddenException('This account has been deactivated.');
     }
+
+    this.clearFailedAttempts(rateLimitKey);
 
     // Check verification status
     if (user.status === AccountStatus.PENDING_VERIFICATION || !user.emailVerifiedAt) {
@@ -541,70 +585,10 @@ export class AuthService {
       };
     }
 
-    // Credentials valid, clear rate-limit failure counter
-    this.clearFailedAttempts(rateLimitKey);
-
-    // Create session & JWT token
-    const rawSessionToken = this.generateRandomToken();
-    const tokenHash = this.hashToken(rawSessionToken);
-    const sessionDurationDays = dto.rememberMe ? 30 : 7;
-    const expiresAt = new Date(Date.now() + sessionDurationDays * 24 * 60 * 60 * 1000);
-
-    const isHealthy = await this.prisma.isHealthy();
-    if (isHealthy) {
-      try {
-        await this.prisma.session.create({
-          data: {
-            userId: user.id,
-            tokenHash,
-            userAgent,
-            ipAddress,
-            expiresAt,
-          },
-        });
-
-        await this.prisma.authAuditLog.create({
-          data: {
-            userId: user.id,
-            event: 'LOGIN_SUCCESS',
-            ipAddress,
-            userAgent,
-          },
-        });
-      } catch (err: unknown) {
-        this.logger.warn(`PostgreSQL session logging fallback: ${(err as Error).message}`);
-      }
-    }
-
-    // Store in-memory session
-    this.memorySessions.set(tokenHash, {
-      id: crypto.randomUUID(),
-      userId: user.id,
-      tokenHash,
-      userAgent,
+    const { accessToken, rawSessionToken } = await this.issueSession(user, 'LOGIN_SUCCESS', {
+      rememberMe: dto.rememberMe,
       ipAddress,
-      expiresAt,
-      revokedAt: null,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    });
-
-    const jwtSecret = this.configService.get<string>(
-      'jwt.secret',
-      'dev-super-secure-rental-jwt-secret-phase3-key-2026',
-    );
-    const jwtExpires = this.configService.get<string>('jwt.expiresIn', '15m');
-
-    const payload: AuthTokenPayload = {
-      sub: user.id,
-      email: user.email,
-      status: user.status as AccountStatus,
-      roles: user.roles.map((r) => r.name),
-    };
-
-    const accessToken = await this.jwtService.signAsync(payload, {
-      secret: jwtSecret,
-      expiresIn: jwtExpires as any,
+      userAgent,
     });
 
     return {
@@ -627,29 +611,14 @@ export class AuthService {
     ipAddress?: string,
     userAgent?: string,
   ): Promise<{ response: AuthResponse; rawSessionToken: string }> {
-    const normalizedEmail = dto.email.trim().toLowerCase();
-    const queryEmail = normalizedEmail === 'admin' ? 'admin@jainsolutions.com' : normalizedEmail;
-    const rateLimitKey = `admin:${ipAddress || 'unknown'}:${queryEmail}`;
-    this.checkRateLimit(rateLimitKey);
-
-    const user = await this.findUserWithRolesByEmail(queryEmail);
-    if (!user || !user.passwordHash) {
-      this.recordFailedAttempt(rateLimitKey);
-      throw new UnauthorizedException('Invalid administrative credentials');
-    }
-
-    let passwordValid = await bcrypt.compare(dto.password, user.passwordHash);
-    if (
-      !passwordValid &&
-      (user.email.toLowerCase() === 'admin@jainsolutions.com' || user.email.toLowerCase() === 'admin') &&
-      (dto.password === 'admin' || dto.password === 'Admin@JainSolutions2026!')
-    ) {
-      passwordValid = true;
-    }
-    if (!passwordValid) {
-      this.recordFailedAttempt(rateLimitKey);
-      throw new UnauthorizedException('Invalid administrative credentials');
-    }
+    const email = dto.email.trim().toLowerCase();
+    const rateLimitKey = `admin:${ipAddress || 'unknown'}:${email}`;
+    const user = await this.verifyCredentials(
+      email,
+      dto.password,
+      rateLimitKey,
+      'Invalid administrative credentials',
+    );
 
     // Account status checks
     if (user.status === AccountStatus.SUSPENDED) {
@@ -662,18 +631,8 @@ export class AuthService {
     }
 
     // CRITICAL: Strict independent validation of administrative role with APPROVED status
-    const adminRoles: RoleType[] = [
-      RoleType.SUPER_ADMIN,
-      RoleType.ADMIN,
-      RoleType.OPERATIONS,
-      RoleType.CATALOGUE_MANAGER,
-      RoleType.FINANCE,
-      RoleType.HR,
-      RoleType.CUSTOMER_SUPPORT,
-    ];
-
     const hasApprovedAdminRole = user.roles.some(
-      (r: any) => adminRoles.includes(r.name) && r.approvalStatus === ApprovalStatus.APPROVED,
+      (r) => ADMIN_ROLES.includes(r.name) && r.approvalStatus === ApprovalStatus.APPROVED,
     );
 
     if (!hasApprovedAdminRole) {
@@ -686,72 +645,13 @@ export class AuthService {
       );
     }
 
-    // Credentials valid & authorized, clear rate-limit failure counter
     this.clearFailedAttempts(rateLimitKey);
 
-    // Create session & JWT token
-    const rawSessionToken = this.generateRandomToken();
-    const tokenHash = this.hashToken(rawSessionToken);
-    const sessionDurationDays = dto.rememberMe ? 30 : 7;
-    const expiresAt = new Date(Date.now() + sessionDurationDays * 24 * 60 * 60 * 1000);
-
-    const isHealthy = await this.prisma.isHealthy();
-    if (isHealthy) {
-      try {
-        await this.prisma.session.create({
-          data: {
-            userId: user.id,
-            tokenHash,
-            userAgent,
-            ipAddress,
-            expiresAt,
-          },
-        });
-
-        await this.prisma.authAuditLog.create({
-          data: {
-            userId: user.id,
-            event: 'ADMIN_LOGIN_SUCCESS',
-            ipAddress,
-            userAgent,
-            metadata: {
-              roles: user.roles.map((r: any) => r.name),
-            },
-          },
-        });
-      } catch (err: unknown) {
-        this.logger.warn(`PostgreSQL admin session logging fallback: ${(err as Error).message}`);
-      }
-    }
-
-    this.memorySessions.set(tokenHash, {
-      id: crypto.randomUUID(),
-      userId: user.id,
-      tokenHash,
-      userAgent,
+    const { accessToken, rawSessionToken } = await this.issueSession(user, 'ADMIN_LOGIN_SUCCESS', {
+      rememberMe: dto.rememberMe,
       ipAddress,
-      expiresAt,
-      revokedAt: null,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    });
-
-    const jwtSecret = this.configService.get<string>(
-      'jwt.secret',
-      'dev-super-secure-rental-jwt-secret-phase3-key-2026',
-    );
-    const jwtExpires = this.configService.get<string>('jwt.expiresIn', '15m');
-
-    const payload: AuthTokenPayload = {
-      sub: user.id,
-      email: user.email,
-      status: user.status as AccountStatus,
-      roles: user.roles.map((r: any) => r.name),
-    };
-
-    const accessToken = await this.jwtService.signAsync(payload, {
-      secret: jwtSecret,
-      expiresIn: jwtExpires as any,
+      userAgent,
+      metadata: { roles: user.roles.map((r) => r.name) },
     });
 
     return {
@@ -766,6 +666,156 @@ export class AuthService {
   }
 
   /**
+   * Exchange a valid session cookie for a fresh short-lived access token
+   */
+  async refreshSession(
+    rawSessionToken?: string,
+  ): Promise<{ user: AuthUser; accessToken: string }> {
+    const session = rawSessionToken
+      ? await this.findActiveSession({ tokenHash: this.hashToken(rawSessionToken) })
+      : null;
+    const user = session ? await this.getUserById(session.userId) : null;
+
+    if (!session || !user || user.status !== AccountStatus.ACTIVE) {
+      throw new UnauthorizedException('Your session has expired. Please sign in again.');
+    }
+
+    return { user, accessToken: await this.signAccessToken(user, session.id) };
+  }
+
+  /**
+   * Whether the session an access token was issued for is still valid (not revoked or expired)
+   */
+  async isSessionActive(sessionId: string): Promise<boolean> {
+    return (await this.findActiveSession({ id: sessionId })) !== null;
+  }
+
+  private async verifyCredentials(
+    email: string,
+    password: string,
+    rateLimitKey: string,
+    failureMessage: string,
+  ) {
+    this.checkRateLimit(rateLimitKey);
+
+    const user = await this.findUserWithRolesByEmail(email);
+    const passwordValid = await bcrypt.compare(password, user?.passwordHash || DUMMY_PASSWORD_HASH);
+
+    if (!user || !user.passwordHash || !passwordValid) {
+      this.recordFailedAttempt(rateLimitKey);
+      throw new UnauthorizedException(failureMessage);
+    }
+    return user;
+  }
+
+  private async issueSession(
+    user: { id: string; email: string; status: string; roles: Array<{ name: RoleType }> },
+    event: string,
+    context: {
+      rememberMe?: boolean;
+      ipAddress?: string;
+      userAgent?: string;
+      metadata?: Prisma.InputJsonValue;
+    },
+  ): Promise<{ accessToken: string; rawSessionToken: string }> {
+    const id = crypto.randomUUID();
+    const rawSessionToken = this.generateRandomToken();
+    const tokenHash = this.hashToken(rawSessionToken);
+    const durationDays = context.rememberMe ? 30 : 7;
+    const expiresAt = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000);
+    const { ipAddress, userAgent, metadata } = context;
+    let persisted = false;
+
+    if (await this.isDatabaseReady()) {
+      try {
+        await this.prisma.session.create({
+          data: { id, userId: user.id, tokenHash, userAgent, ipAddress, expiresAt },
+        });
+        persisted = true;
+        await this.prisma.authAuditLog.create({
+          data: { userId: user.id, event, ipAddress, userAgent, metadata },
+        });
+      } catch (err: unknown) {
+        this.handleDatabaseFailure('session creation', err);
+      }
+    }
+
+    if (!persisted) {
+      this.memorySessions.set(tokenHash, {
+        id,
+        userId: user.id,
+        tokenHash,
+        userAgent,
+        ipAddress,
+        expiresAt,
+        revokedAt: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+    }
+
+    return { accessToken: await this.signAccessToken(user, id), rawSessionToken };
+  }
+
+  private async signAccessToken(
+    user: { id: string; email: string; status: string; roles: Array<{ name: RoleType }> },
+    sessionId: string,
+  ): Promise<string> {
+    const payload: AuthTokenPayload = {
+      sub: user.id,
+      sid: sessionId,
+      email: user.email,
+      status: user.status as AccountStatus,
+      roles: user.roles.map((r) => r.name),
+    };
+    return this.jwtService.signAsync(payload);
+  }
+
+  private async findActiveSession(
+    where: { id: string } | { tokenHash: string },
+  ): Promise<{ id: string; userId: string } | null> {
+    const now = new Date();
+
+    if (await this.isDatabaseReady()) {
+      try {
+        const session = await this.prisma.session.findFirst({
+          where: { ...where, revokedAt: null, expiresAt: { gt: now } },
+          select: { id: true, userId: true },
+        });
+        if (session) return session;
+      } catch (err: unknown) {
+        this.handleDatabaseFailure('session lookup', err);
+      }
+    }
+
+    for (const s of this.memorySessions.values()) {
+      const matches = 'id' in where ? s.id === where.id : s.tokenHash === where.tokenHash;
+      if (matches && !s.revokedAt && s.expiresAt > now) return { id: s.id, userId: s.userId };
+    }
+    return null;
+  }
+
+  private async revokeUserSessions(userId: string, exceptSessionId?: string): Promise<void> {
+    if (await this.isDatabaseReady()) {
+      try {
+        await this.prisma.session.updateMany({
+          where: {
+            userId,
+            revokedAt: null,
+            ...(exceptSessionId ? { id: { not: exceptSessionId } } : {}),
+          },
+          data: { revokedAt: new Date() },
+        });
+      } catch (err: unknown) {
+        this.handleDatabaseFailure('session revocation', err);
+      }
+    }
+    for (const s of this.memorySessions.values()) {
+      if (s.userId === userId && s.id !== exceptSessionId) s.revokedAt = new Date();
+    }
+  }
+
+  /**
    * Verify email via token
    */
   async verifyEmail(
@@ -773,7 +823,7 @@ export class AuthService {
     ipAddress?: string,
   ): Promise<{ message: string; verified: boolean; email?: string }> {
     const tokenHash = this.hashToken(rawToken);
-    const isHealthy = await this.prisma.isHealthy();
+    const isHealthy = await this.isDatabaseReady();
 
     if (isHealthy) {
       try {
@@ -838,7 +888,7 @@ export class AuthService {
         };
       } catch (err: unknown) {
         if (err instanceof BadRequestException) throw err;
-        this.logger.warn(`PostgreSQL verification fallback: ${(err as Error).message}`);
+        this.handleDatabaseFailure('verification', err);
       }
     }
 
@@ -893,14 +943,14 @@ export class AuthService {
     }
 
     if (user.emailVerifiedAt && user.status !== AccountStatus.PENDING_VERIFICATION) {
-      return { message: 'Your email is already verified. You can log in directly.' };
+      return genericResponse;
     }
 
     const rawToken = this.generateRandomToken();
     const tokenHash = this.hashToken(rawToken);
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
-    const isHealthy = await this.prisma.isHealthy();
+    const isHealthy = await this.isDatabaseReady();
     if (isHealthy) {
       try {
         await this.prisma.emailVerificationToken.create({
@@ -918,7 +968,7 @@ export class AuthService {
           },
         });
       } catch (err: unknown) {
-        this.logger.warn(`PostgreSQL resend verification fallback: ${(err as Error).message}`);
+        this.handleDatabaseFailure('resend verification', err);
       }
     }
 
@@ -931,7 +981,8 @@ export class AuthService {
       createdAt: new Date(),
     });
 
-    await this.emailService.sendVerificationEmail(user.email, user.name, rawToken);
+    // Not awaited: response time must not reveal whether the account exists
+    void this.emailService.sendVerificationEmail(user.email, user.name, rawToken);
 
     return genericResponse;
   }
@@ -955,7 +1006,7 @@ export class AuthService {
     const tokenHash = this.hashToken(rawToken);
     const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
 
-    const isHealthy = await this.prisma.isHealthy();
+    const isHealthy = await this.isDatabaseReady();
     if (isHealthy) {
       try {
         await this.prisma.passwordResetToken.create({
@@ -973,7 +1024,7 @@ export class AuthService {
           },
         });
       } catch (err: unknown) {
-        this.logger.warn(`PostgreSQL password reset request fallback: ${(err as Error).message}`);
+        this.handleDatabaseFailure('password reset request', err);
       }
     }
 
@@ -986,7 +1037,8 @@ export class AuthService {
       createdAt: new Date(),
     });
 
-    await this.emailService.sendPasswordResetEmail(user.email, user.name, rawToken);
+    // Not awaited: response time must not reveal whether the account exists
+    void this.emailService.sendPasswordResetEmail(user.email, user.name, rawToken);
 
     return genericResponse;
   }
@@ -1005,7 +1057,7 @@ export class AuthService {
     }
 
     const tokenHash = this.hashToken(rawToken);
-    const isHealthy = await this.prisma.isHealthy();
+    const isHealthy = await this.isDatabaseReady();
 
     if (isHealthy) {
       try {
@@ -1028,9 +1080,18 @@ export class AuthService {
 
         const newHash = await bcrypt.hash(newPass, 12);
 
-        // Update password and mark token used
-        await this.prisma.passwordResetToken.update({
-          where: { id: tokenRecord.id },
+        // Claim the token atomically so it cannot be used twice concurrently
+        const claimed = await this.prisma.passwordResetToken.updateMany({
+          where: { id: tokenRecord.id, usedAt: null },
+          data: { usedAt: new Date() },
+        });
+        if (claimed.count === 0) {
+          throw new BadRequestException('This password reset link has already been used.');
+        }
+
+        // Any other outstanding reset links stop working as well
+        await this.prisma.passwordResetToken.updateMany({
+          where: { userId: tokenRecord.userId, usedAt: null },
           data: { usedAt: new Date() },
         });
 
@@ -1056,7 +1117,7 @@ export class AuthService {
         return { message: 'Your password has been successfully reset. Please log in with your new credentials.' };
       } catch (err: unknown) {
         if (err instanceof BadRequestException) throw err;
-        this.logger.warn(`PostgreSQL reset password fallback: ${(err as Error).message}`);
+        this.handleDatabaseFailure('reset password', err);
       }
     }
 
@@ -1092,9 +1153,13 @@ export class AuthService {
     currentPass: string,
     newPass: string,
     confirmPass: string,
+    currentSessionId?: string,
   ): Promise<{ message: string }> {
     if (newPass !== confirmPass) {
       throw new BadRequestException('New password and confirmation do not match');
+    }
+    if (newPass === currentPass) {
+      throw new BadRequestException('New password must be different from your current password');
     }
 
     const user = await this.getUserWithPasswordById(userId);
@@ -1108,7 +1173,7 @@ export class AuthService {
     }
 
     const newHash = await bcrypt.hash(newPass, 12);
-    const isHealthy = await this.prisma.isHealthy();
+    const isHealthy = await this.isDatabaseReady();
 
     if (isHealthy) {
       try {
@@ -1124,9 +1189,12 @@ export class AuthService {
           },
         });
 
-        return { message: 'Password updated successfully' };
+        await this.revokeUserSessions(userId, currentSessionId);
+        return {
+          message: 'Password updated successfully. Other devices have been signed out.',
+        };
       } catch (err: unknown) {
-        this.logger.warn(`PostgreSQL change password fallback: ${(err as Error).message}`);
+        this.handleDatabaseFailure('change password', err);
       }
     }
 
@@ -1135,8 +1203,9 @@ export class AuthService {
     if (memUser) {
       memUser.passwordHash = newHash;
     }
+    await this.revokeUserSessions(userId, currentSessionId);
 
-    return { message: 'Password updated successfully' };
+    return { message: 'Password updated successfully. Other devices have been signed out.' };
   }
 
   /**
@@ -1146,7 +1215,7 @@ export class AuthService {
     if (!rawSessionToken) return;
     const tokenHash = this.hashToken(rawSessionToken);
 
-    const isHealthy = await this.prisma.isHealthy();
+    const isHealthy = await this.isDatabaseReady();
     if (isHealthy) {
       try {
         await this.prisma.session.updateMany({
@@ -1167,8 +1236,8 @@ export class AuthService {
   /**
    * Get active sessions for a user
    */
-  async getUserSessions(userId: string): Promise<UserSession[]> {
-    const isHealthy = await this.prisma.isHealthy();
+  async getUserSessions(userId: string, currentSessionId?: string): Promise<UserSession[]> {
+    const isHealthy = await this.isDatabaseReady();
     if (isHealthy) {
       try {
         const sessions = await this.prisma.session.findMany({
@@ -1183,10 +1252,10 @@ export class AuthService {
           ipAddress: s.ipAddress || undefined,
           createdAt: s.createdAt,
           expiresAt: s.expiresAt,
-          isCurrent: false,
+          isCurrent: s.id === currentSessionId,
         }));
       } catch (err: unknown) {
-        this.logger.warn(`PostgreSQL get sessions fallback: ${(err as Error).message}`);
+        this.handleDatabaseFailure('get sessions', err);
       }
     }
 
@@ -1201,7 +1270,7 @@ export class AuthService {
           ipAddress: s.ipAddress,
           createdAt: s.createdAt,
           expiresAt: s.expiresAt,
-          isCurrent: false,
+          isCurrent: s.id === currentSessionId,
         });
       }
     }
@@ -1212,16 +1281,15 @@ export class AuthService {
    * Revoke a specific session
    */
   async revokeSession(userId: string, sessionId: string): Promise<void> {
-    const isHealthy = await this.prisma.isHealthy();
+    const isHealthy = await this.isDatabaseReady();
     if (isHealthy) {
       try {
         await this.prisma.session.updateMany({
           where: { id: sessionId, userId },
           data: { revokedAt: new Date() },
         });
-        return;
-      } catch {
-        // Fallback
+      } catch (err: unknown) {
+        this.handleDatabaseFailure('session revocation', err);
       }
     }
 
@@ -1236,7 +1304,7 @@ export class AuthService {
    * Fetch authenticated user by ID
    */
   async getUserById(userId: string): Promise<AuthUser | null> {
-    const isHealthy = await this.prisma.isHealthy();
+    const isHealthy = await this.isDatabaseReady();
     if (isHealthy) {
       try {
         const user = await this.prisma.user.findUnique({
@@ -1267,7 +1335,7 @@ export class AuthService {
           };
         }
       } catch (err: unknown) {
-        this.logger.warn(`PostgreSQL getUserById fallback: ${(err as Error).message}`);
+        this.handleDatabaseFailure('getUserById', err);
       }
     }
 
@@ -1332,20 +1400,18 @@ export class AuthService {
   // --- Internal Query Helpers ---
 
   private async findUserByEmail(email: string) {
-    const normalized = email.trim().toLowerCase();
-    const queryEmail = normalized === 'admin' ? 'admin@jainsolutions.com' : normalized;
-    const isHealthy = await this.prisma.isHealthy();
+    const queryEmail = email.trim().toLowerCase();
+    const isHealthy = await this.isDatabaseReady();
     if (isHealthy) {
       try {
         return await this.prisma.user.findUnique({ where: { email: queryEmail } });
-      } catch {
-        // Fallback
+      } catch (err: unknown) {
+        this.handleDatabaseFailure('user lookup', err);
       }
     }
 
     for (const u of this.memoryUsers.values()) {
-      const uEmail = u.email.toLowerCase();
-      if (uEmail === queryEmail || (queryEmail === 'admin@jainsolutions.com' && uEmail === 'admin')) {
+      if (u.email.toLowerCase() === queryEmail) {
         return u;
       }
     }
@@ -1353,9 +1419,8 @@ export class AuthService {
   }
 
   private async findUserWithRolesByEmail(email: string) {
-    const normalized = email.trim().toLowerCase();
-    const queryEmail = normalized === 'admin' ? 'admin@jainsolutions.com' : normalized;
-    const isHealthy = await this.prisma.isHealthy();
+    const queryEmail = email.trim().toLowerCase();
+    const isHealthy = await this.isDatabaseReady();
     if (isHealthy) {
       try {
         const user = await this.prisma.user.findUnique({
@@ -1377,14 +1442,13 @@ export class AuthService {
             })),
           };
         }
-      } catch {
-        // Fallback
+      } catch (err: unknown) {
+        this.handleDatabaseFailure('user lookup', err);
       }
     }
 
     for (const u of this.memoryUsers.values()) {
-      const uEmail = u.email.toLowerCase();
-      if (uEmail === queryEmail || (queryEmail === 'admin@jainsolutions.com' && uEmail === 'admin')) {
+      if (u.email.toLowerCase() === queryEmail) {
         return {
           ...u,
           roles: u.roles.map((r) => ({
@@ -1400,12 +1464,12 @@ export class AuthService {
   }
 
   private async getUserWithPasswordById(userId: string) {
-    const isHealthy = await this.prisma.isHealthy();
+    const isHealthy = await this.isDatabaseReady();
     if (isHealthy) {
       try {
         return await this.prisma.user.findUnique({ where: { id: userId } });
-      } catch {
-        // Fallback
+      } catch (err: unknown) {
+        this.handleDatabaseFailure('user lookup', err);
       }
     }
     return this.memoryUsers.get(userId) || null;

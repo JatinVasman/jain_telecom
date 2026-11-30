@@ -9,6 +9,9 @@ export const envConfig = {
     /\/api\/v1\/?$/,
     '',
   ),
+  siteUrl: (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, ''),
+  // Turn on once the API implements the Google sign-in code exchange
+  googleAuthEnabled: process.env.NEXT_PUBLIC_GOOGLE_AUTH_ENABLED === 'true',
   isProduction: process.env.NODE_ENV === 'production',
   isDevelopment: process.env.NODE_ENV === 'development',
 } as const;

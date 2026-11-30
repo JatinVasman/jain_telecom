@@ -4,6 +4,7 @@ import {
   UserSession,
   RoleType,
 } from '@rental-platform/types';
+import { request } from '../lib/http';
 
 export interface RegisterPayload {
   email: string;
@@ -34,58 +35,38 @@ export interface ChangePasswordPayload {
 }
 
 class AuthService {
-  private baseUrl = '/api/v1/auth';
-
-  private async request<T>(path: string, options: RequestInit = {}): Promise<T> {
-    const url = `${this.baseUrl}${path}`;
-    const headers = {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    };
-
-    const response = await fetch(url, {
-      ...options,
-      headers,
-      credentials: 'include', // Includes HttpOnly session/access cookies
-    });
-
-    const data = await response.json().catch(() => ({}));
-
-    if (!response.ok) {
-      const message =
-        data?.message || data?.error || `Request failed with status ${response.status}`;
-      const error = new Error(Array.isArray(message) ? message.join('. ') : message);
-      (error as any).status = response.status;
-      (error as any).data = data;
-      throw error;
-    }
-
-    return data as T;
+  /** Sign-in style calls: a 401 means "wrong credentials", not "session expired" */
+  private publicRequest<T>(path: string, options: RequestInit): Promise<T> {
+    return request<T>(`/auth${path}`, options, { renewSession: false });
   }
 
-  async register(payload: RegisterPayload): Promise<{ message: string; requiresVerification: boolean; email: string }> {
-    return this.request('/register', {
+  private request<T>(path: string, options: RequestInit): Promise<T> {
+    return request<T>(`/auth${path}`, options);
+  }
+
+  async register(payload: RegisterPayload): Promise<{ message: string; requiresVerification: boolean; email: string; emailSent: boolean }> {
+    return this.publicRequest('/register', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
   }
 
   async login(payload: LoginPayload): Promise<AuthResponse> {
-    return this.request('/login', {
+    return this.publicRequest('/login', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
   }
 
   async adminLogin(payload: LoginPayload): Promise<AuthResponse> {
-    return this.request('/admin/login', {
+    return this.publicRequest('/admin/login', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
   }
 
   async logout(): Promise<{ message: string }> {
-    return this.request('/logout', {
+    return this.publicRequest('/logout', {
       method: 'POST',
     });
   }
@@ -97,28 +78,28 @@ class AuthService {
   }
 
   async verifyEmail(token: string): Promise<{ message: string; verified: boolean; email?: string }> {
-    return this.request('/verify-email', {
+    return this.publicRequest('/verify-email', {
       method: 'POST',
       body: JSON.stringify({ token }),
     });
   }
 
   async resendVerification(email: string): Promise<{ message: string }> {
-    return this.request('/resend-verification', {
+    return this.publicRequest('/resend-verification', {
       method: 'POST',
       body: JSON.stringify({ email }),
     });
   }
 
   async forgotPassword(email: string): Promise<{ message: string }> {
-    return this.request('/forgot-password', {
+    return this.publicRequest('/forgot-password', {
       method: 'POST',
       body: JSON.stringify({ email }),
     });
   }
 
   async resetPassword(payload: ResetPasswordPayload): Promise<{ message: string }> {
-    return this.request('/reset-password', {
+    return this.publicRequest('/reset-password', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
