@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { DashboardService } from './dashboard.service';
+import { DashboardModule } from './dashboard.module';
 import { PrismaService } from '../../database/prisma.service';
 import {
   RoleType,
@@ -183,5 +184,66 @@ describe('DashboardService (Multi-Role Ecosystem)', () => {
       expect(Array.isArray(logs)).toBe(true);
       expect(logs.length).toBeGreaterThanOrEqual(1);
     });
+  });
+});
+
+describe('DashboardService in production', () => {
+  const originalEnv = process.env.NODE_ENV;
+  beforeEach(() => {
+    process.env.NODE_ENV = 'production';
+  });
+  afterEach(() => {
+    process.env.NODE_ENV = originalEnv;
+  });
+
+  const createService = (healthy: boolean) =>
+    new DashboardService({
+      isHealthy: jest.fn().mockResolvedValue(healthy),
+      user: { findMany: jest.fn().mockResolvedValue([]), update: jest.fn() },
+      role: { findUnique: jest.fn().mockResolvedValue(null) },
+      userRole: { update: jest.fn() },
+      authAuditLog: { findMany: jest.fn().mockResolvedValue([]), create: jest.fn() },
+    } as unknown as PrismaService);
+
+  it('contains no sample records', async () => {
+    const service = createService(true);
+    expect(await service.getAllUsers()).toEqual([]);
+    expect(await service.getAllAuditLogs()).toEqual([]);
+    expect(await service.getCustomerRentals()).toEqual([]);
+    expect(await service.getOwnerProducts()).toEqual([]);
+    expect(await service.getPartnerReferrals()).toEqual([]);
+    expect(await service.getTechnicianTasks()).toEqual([]);
+    expect(await service.getJobApplications()).toEqual([]);
+  });
+
+  it('fails instead of reporting success while the database is down', async () => {
+    const service = createService(false);
+    const unavailable = { status: 503 };
+    await expect(service.getAllUsers()).rejects.toMatchObject(unavailable);
+    await expect(service.getAllAuditLogs()).rejects.toMatchObject(unavailable);
+    await expect(
+      service.updateUserStatus('u1', AccountStatus.SUSPENDED, 'a@example.com'),
+    ).rejects.toMatchObject(unavailable);
+    await expect(
+      service.approveOrRejectUserRole('u1', RoleType.PARTNER, ApprovalStatus.APPROVED, 'a@example.com'),
+    ).rejects.toMatchObject(unavailable);
+  });
+
+  it('does not report success when the role to approve does not exist', async () => {
+    await expect(
+      createService(true).approveOrRejectUserRole(
+        'u1',
+        RoleType.PARTNER,
+        ApprovalStatus.APPROVED,
+        'a@example.com',
+      ),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe('DashboardModule', () => {
+  it('exposes only the administrator API', () => {
+    const controllers = Reflect.getMetadata('controllers', DashboardModule) as { name: string }[];
+    expect(controllers.map((c) => c.name)).toEqual(['AdminDashboardController']);
   });
 });

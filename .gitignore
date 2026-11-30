@@ -61,3 +61,4 @@ apps/api/uploads/
 /*.png
 scratch/
 **/scratch/
+.neon

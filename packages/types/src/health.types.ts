@@ -8,7 +8,6 @@ export type ServiceHealthStatus =
 export interface ServiceHealthMap {
   api: ServiceHealthStatus;
   database: ServiceHealthStatus;
-  redis?: ServiceHealthStatus;
   [key: string]: ServiceHealthStatus | undefined;
 }
 

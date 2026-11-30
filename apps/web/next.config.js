@@ -16,12 +16,7 @@ const nextConfig = {
   poweredByHeader: false,
 
   // Monorepo: transpile shared packages
-  transpilePackages: [
-    '@rental-platform/types',
-    '@rental-platform/config',
-    '@rental-platform/validation',
-    '@rental-platform/ui',
-  ],
+  transpilePackages: ['@rental-platform/types'],
 
   images: {
     formats: ['image/webp'],
@@ -30,6 +25,19 @@ const nextConfig = {
 
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
+  },
+
+  // Areas that are not finished yet. Temporary, so browsers pick the pages up once they are enabled.
+  async redirects() {
+    return [
+      { source: '/rent/:path*', destination: '/contact', permanent: false },
+      ...['/owner', '/partner', '/technician', '/applications', '/freelancer'].map((path) => ({
+        source: `${path}/:path*`,
+        destination: '/account/profile',
+        permanent: false,
+      })),
+      { source: '/account', destination: '/account/profile', permanent: false },
+    ];
   },
 
   async rewrites() {

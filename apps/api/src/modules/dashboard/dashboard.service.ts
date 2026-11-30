@@ -4,6 +4,7 @@ import {
   NotFoundException,
   ForbiddenException,
   BadRequestException,
+  ServiceUnavailableException,
   Optional,
 } from '@nestjs/common';
 import { randomUUID } from 'crypto';
@@ -78,7 +79,25 @@ export class DashboardService {
     private readonly prisma: PrismaService,
     @Optional() private readonly authService?: AuthService,
   ) {
-    this.seedInitialData();
+    // Sample records are for local development and tests only
+    if (!this.isProduction) this.seedInitialData();
+  }
+
+  private get isProduction(): boolean {
+    return process.env.NODE_ENV === 'production';
+  }
+
+  /** The in-memory fallback must never stand in for the database in production */
+  private async isDatabaseReady(): Promise<boolean> {
+    const healthy = await this.prisma.isHealthy();
+    if (!healthy && this.isProduction) this.failUnavailable();
+    return healthy;
+  }
+
+  private failUnavailable(): never {
+    throw new ServiceUnavailableException(
+      'The service is temporarily unavailable. Please try again shortly.',
+    );
   }
 
   private seedInitialData() {
@@ -813,7 +832,7 @@ export class DashboardService {
   }
 
   async getAllUsers(search?: string, role?: string, status?: string): Promise<AdminUserListItem[]> {
-    const isHealthy = await this.prisma.isHealthy();
+    const isHealthy = await this.isDatabaseReady();
     let userList: AdminUserListItem[] = [];
 
     if (isHealthy) {
@@ -842,14 +861,15 @@ export class DashboardService {
         }));
       } catch (err: unknown) {
         this.logger.warn(`Prisma getAllUsers fallback: ${(err as Error).message}`);
+        if (this.isProduction) this.failUnavailable();
       }
     }
 
-    if (userList.length === 0 && this.authService) {
+    if (userList.length === 0 && this.authService && !this.isProduction) {
       userList = this.authService.getAllUsers();
     }
 
-    if (userList.length === 0) {
+    if (userList.length === 0 && !this.isProduction) {
       userList = [
         {
           id: 'usr-admin-1',
@@ -933,7 +953,7 @@ export class DashboardService {
   }
 
   async updateUserStatus(userId: string, status: AccountStatus, adminUserEmail: string): Promise<boolean> {
-    const isHealthy = await this.prisma.isHealthy();
+    const isHealthy = await this.isDatabaseReady();
     if (isHealthy) {
       try {
         await this.prisma.user.update({
@@ -962,10 +982,11 @@ export class DashboardService {
     approvalStatus: ApprovalStatus,
     adminEmail: string,
   ): Promise<boolean> {
-    const isHealthy = await this.prisma.isHealthy();
+    const isHealthy = await this.isDatabaseReady();
     if (isHealthy) {
       try {
         const role = await this.prisma.role.findUnique({ where: { name: roleName as any } });
+        if (!role && this.isProduction) throw new NotFoundException('Role not found');
         if (role) {
           await this.prisma.userRole.update({
             where: {
@@ -1018,7 +1039,7 @@ export class DashboardService {
   }
 
   async getAllAuditLogs(): Promise<AdminAuditLogItem[]> {
-    const isHealthy = await this.prisma.isHealthy();
+    const isHealthy = await this.isDatabaseReady();
     if (isHealthy) {
       try {
         const dbLogs = await this.prisma.authAuditLog.findMany({
@@ -1040,7 +1061,7 @@ export class DashboardService {
           }));
         }
       } catch {
-        // fallback
+        if (this.isProduction) this.failUnavailable();
       }
     }
     return this.auditLogs;

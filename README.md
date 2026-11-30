@@ -23,12 +23,11 @@ This repository contains the monorepo foundation established in **Phase 1: Produ
                                    ▼
          ┌──────────────────────────────────────────────────┐
          │              PostgreSQL 16 Database              │
-         │                  Redis 7 Cache                   │
          │          (Docker Compose Infrastructure)         │
          └──────────────────────────────────────────────────┘
 ```
 
-Shared packages (`packages/*`) ensure shared TypeScript contracts, unified validation, UI primitives, and configuration tokens across the entire monorepo.
+The shared package `packages/types` holds the TypeScript contracts used by both apps.
 
 ---
 
@@ -37,7 +36,7 @@ Shared packages (`packages/*`) ensure shared TypeScript contracts, unified valid
 - **Frontend**: Next.js 15, React 19, TypeScript (Strict), App Router
 - **Backend**: NestJS 10, TypeScript (Strict), REST architecture
 - **Database & ORM**: PostgreSQL 16, Prisma 5
-- **Infrastructure**: Docker Compose (PostgreSQL & Redis)
+- **Infrastructure**: Docker Compose (PostgreSQL)
 - **Package Manager**: pnpm 9 (Workspaces)
 - **Monorepo Engine**: Turborepo
 - **Code Quality**: ESLint, Prettier
@@ -72,12 +71,9 @@ Shared packages (`packages/*`) ensure shared TypeScript contracts, unified valid
 │           ├── styles/         # Global styles
 │           └── types/          # Frontend types
 ├── packages/
-│   ├── config/                 # Shared configuration tokens & defaults
-│   ├── types/                  # Shared TypeScript API response & health types
-│   ├── ui/                     # Shared UI components (Button, Badge, Card)
-│   └── validation/             # Shared Zod validation schemas
+│   └── types/                  # Shared TypeScript API response & health types
 ├── infrastructure/
-│   ├── docker-compose.yml      # Local PostgreSQL & Redis containers
+│   ├── docker-compose.yml      # Local PostgreSQL container
 │   └── README.md
 ├── docs/                       # Technical architecture & API documentation
 ├── scripts/                    # Developer setup scripts
@@ -93,7 +89,7 @@ Shared packages (`packages/*`) ensure shared TypeScript contracts, unified valid
 
 - **Node.js**: `20.x` or higher (`node -v`)
 - **pnpm**: `9.x` or higher (`pnpm -v`)
-- **Docker & Docker Compose**: For local PostgreSQL & Redis containers
+- **Docker & Docker Compose**: For the local PostgreSQL container
 
 ---
 
@@ -118,7 +114,7 @@ pnpm install
 
 ### 3. Start Database Infrastructure
 
-Start PostgreSQL and Redis in the background using Docker Compose:
+Start PostgreSQL in the background using Docker Compose:
 
 ```bash
 docker compose -f infrastructure/docker-compose.yml up -d
@@ -130,7 +126,13 @@ docker compose -f infrastructure/docker-compose.yml up -d
 pnpm --filter @rental-platform/api prisma:generate
 ```
 
-### 5. Start Development Servers
+### 5. Apply Database Migrations
+
+```bash
+pnpm --filter @rental-platform/api prisma:deploy
+```
+
+### 6. Start Development Servers
 
 Start both frontend and backend concurrently via Turborepo:
 
@@ -188,6 +190,9 @@ Documented in `.env.example`:
 | `PORT`                | `4000`                                                                           | Port for the NestJS API server                            |
 | `API_PREFIX`          | `api/v1`                                                                         | Global prefix for versioned REST API routes               |
 | `DATABASE_URL`        | `postgresql://postgres:postgres@localhost:5432/rental_marketplace?schema=public` | PostgreSQL connection string                              |
-| `REDIS_URL`           | `redis://localhost:6379`                                                         | Redis connection URL                                      |
+| `DATABASE_URL_UNPOOLED` | Same as `DATABASE_URL`                                                           | Direct connection, used only for migrations               |
 | `CORS_ORIGINS`        | `http://localhost:3000`                                                          | Allowed origins for CORS                                  |
+| `EMAIL_PROVIDER`      | `console`                                                                        | `resend` to deliver email, `console` to only log it       |
+| `RESEND_API_KEY`      |                                                                                  | Resend API key; required when the provider is `resend`    |
+| `EMAIL_FROM`          | `noreply@welcomejaintelecom.com`                                                 | Sender; must be on a domain verified in Resend            |
 | `NEXT_PUBLIC_API_URL` | `http://localhost:4000/api/v1`                                                   | Public API URL accessible from frontend                   |

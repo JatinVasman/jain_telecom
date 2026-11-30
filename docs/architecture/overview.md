@@ -21,8 +21,8 @@ The system is category-agnostic by design. Business logic never assumes a specif
 [ Data Access Layer ]
   └── apps/api (Prisma ORM Client)
         ↓
-[ Storage & Cache Infrastructure ]
-  └── PostgreSQL 16 (Primary RDBMS) & Redis 7 (Cache/Broker)
+[ Storage Infrastructure ]
+  └── PostgreSQL 16 (Primary RDBMS)
 ```
 
 ## Strict Layer Boundaries
@@ -37,9 +37,6 @@ The system is category-agnostic by design. Business logic never assumes a specif
 
 - `apps/web`: Next.js web portal.
 - `apps/api`: NestJS REST API.
-- `packages/config`: Shared configuration constants and environment defaults.
 - `packages/types`: Shared TypeScript definitions and API contract types.
-- `packages/validation`: Shared validation schemas (Zod).
-- `packages/ui`: Shared UI primitive components.
 - `infrastructure/`: Docker Compose definitions for development dependencies.
 - `docs/`: Technical specifications and developer guides.

@@ -15,16 +15,10 @@ import {
   RoleType,
   ApprovalStatus,
   AccountStatus,
-  AdminDashboardOverview,
   AdminUserListItem,
-  OwnerProductItem,
-  CustomerRentalItem,
-  PartnerReferralItem,
-  TechnicianTaskItem,
   AdminAuditLogItem,
   EnquiryItem,
   EnquiryStatus,
-  ProductListingStatus,
 } from '@rental-platform/types';
 
 export default function SimpleAdminPortalPage() {
@@ -38,12 +32,7 @@ export default function SimpleAdminPortalPage() {
   const [actionMessage, setActionMessage] = useState<string | null>(null);
 
   // Live Platform Data
-  const [overview, setOverview] = useState<AdminDashboardOverview | null>(null);
   const [users, setUsers] = useState<AdminUserListItem[]>([]);
-  const [products, setProducts] = useState<OwnerProductItem[]>([]);
-  const [rentals, setRentals] = useState<CustomerRentalItem[]>([]);
-  const [referrals, setReferrals] = useState<PartnerReferralItem[]>([]);
-  const [tasks, setTasks] = useState<TechnicianTaskItem[]>([]);
   const [auditLogs, setAuditLogs] = useState<AdminAuditLogItem[]>([]);
   const [enquiries, setEnquiries] = useState<EnquiryItem[]>([]);
 
@@ -65,28 +54,19 @@ export default function SimpleAdminPortalPage() {
   const loadData = useCallback(async () => {
     setDataLoading(true);
     try {
-      const [ovData, usersData, prodsData, rentalsData, refsData, tasksData, logsData, enquiriesData] =
+      const [usersData, logsData, enquiriesData] =
         await Promise.all([
-          dashboardService.getAdminDashboard().catch(() => null),
-          dashboardService.getAdminUsers().catch(() => []),
-          dashboardService.getAdminProducts().catch(() => []),
-          dashboardService.getAdminRentals().catch(() => []),
-          dashboardService.getAdminReferrals().catch(() => []),
-          dashboardService.getAdminTasks().catch(() => []),
-          dashboardService.getAdminAuditLogs().catch(() => []),
-          dashboardService.getAdminEnquiries().catch(() => []),
+          dashboardService.getAdminUsers(),
+          dashboardService.getAdminAuditLogs(),
+          dashboardService.getAdminEnquiries(),
         ]);
 
-      setOverview(ovData);
       setUsers(usersData || []);
-      setProducts(prodsData || []);
-      setRentals(rentalsData || []);
-      setReferrals(refsData || []);
-      setTasks(tasksData || []);
       setAuditLogs(logsData || []);
       setEnquiries(enquiriesData || []);
     } catch (err) {
       console.error('Failed to load admin dashboard data:', err);
+      alert('Some data could not be loaded. Please refresh and try again.');
     } finally {
       setDataLoading(false);
     }
@@ -148,23 +128,6 @@ export default function SimpleAdminPortalPage() {
     }
   };
 
-  // 1-Click Product Approval / Rejection
-  const handleProductReview = async (productId: string, productName: string, approve: boolean) => {
-    const reason = approve
-      ? 'Approved by Administrator'
-      : window.prompt('Enter reason for rejecting this product listing:', 'Does not meet catalogue guidelines');
-
-    if (!approve && reason === null) return;
-
-    try {
-      await dashboardService.approveProduct(productId, approve, reason || undefined);
-      showFeedback(`${approve ? 'Approved' : 'Rejected'} listing "${productName}".`);
-      await loadData();
-    } catch (err: any) {
-      alert(err?.message || 'Failed to update product approval');
-    }
-  };
-
   // Filtered lists
   const filteredUsers = useMemo(() => {
     return users.filter((u) => {
@@ -181,10 +144,6 @@ export default function SimpleAdminPortalPage() {
       return matchesSearch && matchesRole;
     });
   }, [users, searchQuery, roleFilter]);
-
-  const pendingProducts = useMemo(() => {
-    return products.filter((p) => p.status === ProductListingStatus.PENDING_APPROVAL);
-  }, [products]);
 
   const pendingUsersCount = useMemo(() => {
     return users.filter((u) =>
@@ -205,20 +164,11 @@ export default function SimpleAdminPortalPage() {
           badge: enquiries.filter((e) => e.status === 'NEW').length || undefined,
         },
         { id: 'users', label: 'Users & Accounts', icon: '👥', badge: users.length },
-        {
-          id: 'product-approvals',
-          label: 'Product Approvals',
-          icon: '📦',
-          badge: pendingProducts.length > 0 ? pendingProducts.length : undefined,
-        },
-        { id: 'rentals', label: 'Active Rentals', icon: '🛒', badge: rentals.length },
       ],
     },
     {
       title: 'OPERATIONS',
       items: [
-        { id: 'referrals', label: 'Partner Leads', icon: '🤝', badge: referrals.length },
-        { id: 'tasks', label: 'Field Tasks', icon: '🔧', badge: tasks.length },
         { id: 'audit-logs', label: 'Activity Log', icon: '📜' },
       ],
     },
@@ -352,13 +302,13 @@ export default function SimpleAdminPortalPage() {
                     marginBottom: '0.5rem',
                   }}
                 >
-                  🟢 System Online &amp; Healthy
+                  Administrator
                 </span>
                 <h1 style={{ fontSize: '1.75rem', fontWeight: 800, margin: '0 0 0.35rem', letterSpacing: '-0.02em' }}>
                   Jain Solutions — Admin Portal
                 </h1>
                 <p style={{ margin: 0, opacity: 0.85, fontSize: '0.95rem' }}>
-                  Welcome back, {user?.name || 'Administrator'}. Here is your live rental marketplace summary.
+                  Welcome back, {user?.name || 'Administrator'}. Here are your latest accounts and enquiries.
                 </p>
               </div>
 
@@ -379,27 +329,11 @@ export default function SimpleAdminPortalPage() {
                 >
                   Manage Users ({users.length})
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('product-approvals')}
-                  style={{
-                    background: 'rgba(255,255,255,0.2)',
-                    color: '#ffffff',
-                    border: '1px solid rgba(255,255,255,0.3)',
-                    borderRadius: '8px',
-                    padding: '0.65rem 1.15rem',
-                    fontSize: '0.85rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                >
-                  Review Listings ({pendingProducts.length})
-                </button>
               </div>
             </div>
           </div>
 
-          {/* 4 Core Business KPIs */}
+          {/* Key figures */}
           <div
             style={{
               display: 'grid',
@@ -417,24 +351,10 @@ export default function SimpleAdminPortalPage() {
             />
             <DashboardStatCard
               title="Needs Approval"
-              value={pendingProducts.length + pendingUsersCount}
-              subtitle={`${pendingProducts.length} listings, ${pendingUsersCount} roles`}
+              value={pendingUsersCount}
+              subtitle="Account roles awaiting review"
               icon="⏳"
               accentColor="#d97706"
-            />
-            <DashboardStatCard
-              title="Active Rentals"
-              value={rentals.filter((r) => r.rentalStatus === 'ACTIVE').length}
-              subtitle="Equipment currently on rent"
-              icon="🛒"
-              accentColor="#059669"
-            />
-            <DashboardStatCard
-              title="Total Business Volume"
-              value={`₹${(overview?.totalPlatformVolume || 0).toLocaleString('en-IN')}`}
-              subtitle="Gross rental bookings"
-              icon="💰"
-              accentColor="#2563eb"
             />
           </div>
 
@@ -467,51 +387,6 @@ export default function SimpleAdminPortalPage() {
                 </span>
               </div>
 
-              <div
-                onClick={() => setActiveTab('product-approvals')}
-                style={{
-                  background: '#ffffff',
-                  border: '1px solid #e2e8f0',
-                  borderRadius: '12px',
-                  padding: '1.25rem',
-                  cursor: 'pointer',
-                  transition: 'all 0.2s',
-                }}
-              >
-                <div style={{ fontSize: '1.75rem', marginBottom: '0.5rem' }}>📦</div>
-                <div style={{ fontWeight: 700, color: '#001533', fontSize: '1rem', marginBottom: '0.25rem' }}>
-                  Product Approvals
-                </div>
-                <p style={{ color: '#64748b', fontSize: '0.85rem', margin: '0 0 0.75rem', lineHeight: 1.4 }}>
-                  Review equipment submitted by vendors. Approve listings before they appear in customer marketplace search.
-                </p>
-                <span style={{ fontSize: '0.825rem', fontWeight: 700, color: '#00337e' }}>
-                  {pendingProducts.length > 0 ? `Review ${pendingProducts.length} Pending →` : 'View Listings →'}
-                </span>
-              </div>
-
-              <div
-                onClick={() => setActiveTab('rentals')}
-                style={{
-                  background: '#ffffff',
-                  border: '1px solid #e2e8f0',
-                  borderRadius: '12px',
-                  padding: '1.25rem',
-                  cursor: 'pointer',
-                  transition: 'all 0.2s',
-                }}
-              >
-                <div style={{ fontSize: '1.75rem', marginBottom: '0.5rem' }}>🛒</div>
-                <div style={{ fontWeight: 700, color: '#001533', fontSize: '1rem', marginBottom: '0.25rem' }}>
-                  Active Rentals &amp; Orders
-                </div>
-                <p style={{ color: '#64748b', fontSize: '0.85rem', margin: '0 0 0.75rem', lineHeight: 1.4 }}>
-                  Monitor ongoing rentals, customer details, delivery schedules, return dates, and payment status.
-                </p>
-                <span style={{ fontSize: '0.825rem', fontWeight: 700, color: '#00337e' }}>
-                  Track Rentals →
-                </span>
-              </div>
             </div>
           </div>
         </div>
@@ -746,399 +621,6 @@ export default function SimpleAdminPortalPage() {
               </tbody>
             </table>
           </div>
-        </div>
-      )}
-
-      {/* 3. PRODUCT APPROVALS TAB */}
-      {activeTab === 'product-approvals' && (
-        <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.75rem' }}>
-            <div>
-              <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#001533', margin: '0 0 0.25rem' }}>
-                Equipment Listings &amp; Approvals
-              </h2>
-              <p style={{ color: '#64748b', fontSize: '0.875rem', margin: 0 }}>
-                Review equipment submitted by vendors. Approved products are instantly live for customer rental.
-              </p>
-            </div>
-            <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#b45309', background: '#fef3c7', padding: '0.35rem 0.75rem', borderRadius: '6px' }}>
-              Pending Review: {pendingProducts.length}
-            </div>
-          </div>
-
-          {products.length === 0 ? (
-            <div
-              style={{
-                background: '#ffffff',
-                borderRadius: '16px',
-                border: '1px solid #e2e8f0',
-                padding: '3.5rem 2rem',
-                textAlign: 'center',
-                color: '#64748b',
-              }}
-            >
-              <div style={{ fontSize: '3rem', marginBottom: '0.75rem' }}>✨</div>
-              <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#001533', margin: '0 0 0.5rem' }}>
-                All Caught Up!
-              </h3>
-              <p style={{ margin: 0, maxWidth: '420px', marginInline: 'auto', fontSize: '0.9rem', lineHeight: 1.5 }}>
-                No equipment listings are waiting for approval right now. When vendors submit new equipment, they will appear here.
-              </p>
-            </div>
-          ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '1.25rem' }}>
-              {products.map((p) => {
-                const isPending = p.status === ProductListingStatus.PENDING_APPROVAL;
-                return (
-                  <div
-                    key={p.id}
-                    style={{
-                      background: '#ffffff',
-                      border: `1px solid ${isPending ? '#fcd34d' : '#e2e8f0'}`,
-                      borderRadius: '12px',
-                      overflow: 'hidden',
-                      boxShadow: isPending ? '0 4px 12px rgba(245, 158, 11, 0.1)' : 'none',
-                      display: 'flex',
-                      flexDirection: 'column',
-                    }}
-                  >
-                    {/* Header with image */}
-                    <div style={{ height: '140px', background: '#f1f5f9', position: 'relative' }}>
-                      {p.images && p.images[0] ? (
-                        <img
-                          src={p.images[0]}
-                          alt={p.name}
-                          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                        />
-                      ) : (
-                        <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '2rem' }}>
-                          📦
-                        </div>
-                      )}
-                      <span
-                        style={{
-                          position: 'absolute',
-                          top: '10px',
-                          right: '10px',
-                          padding: '0.25rem 0.6rem',
-                          borderRadius: '6px',
-                          fontSize: '0.725rem',
-                          fontWeight: 700,
-                          background: isPending ? '#f59e0b' : '#10b981',
-                          color: '#ffffff',
-                        }}
-                      >
-                        {isPending ? 'Pending Review' : 'Active Listing'}
-                      </span>
-                    </div>
-
-                    {/* Details */}
-                    <div style={{ padding: '1.25rem', flex: 1, display: 'flex', flexDirection: 'column' }}>
-                      <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#00337e', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
-                        {p.category}
-                      </div>
-                      <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#001533', margin: '0 0 0.75rem' }}>
-                        {p.name}
-                      </h3>
-
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', marginBottom: '1rem', fontSize: '0.85rem' }}>
-                        <div style={{ background: '#f8fafc', padding: '0.5rem 0.75rem', borderRadius: '6px' }}>
-                          <div style={{ fontSize: '0.7rem', color: '#64748b' }}>Daily Rate</div>
-                          <div style={{ fontWeight: 700, color: '#001533' }}>₹{p.dailyRate.toLocaleString('en-IN')}/day</div>
-                        </div>
-                        <div style={{ background: '#f8fafc', padding: '0.5rem 0.75rem', borderRadius: '6px' }}>
-                          <div style={{ fontSize: '0.7rem', color: '#64748b' }}>Deposit</div>
-                          <div style={{ fontWeight: 700, color: '#001533' }}>₹{p.securityDeposit.toLocaleString('en-IN')}</div>
-                        </div>
-                      </div>
-
-                      {p.location && (
-                        <div style={{ fontSize: '0.8rem', color: '#64748b', marginBottom: '1rem' }}>
-                          📍 {p.location}
-                        </div>
-                      )}
-
-                      {/* Approval Actions */}
-                      <div style={{ marginTop: 'auto', paddingTop: '0.75rem', borderTop: '1px solid #f1f5f9', display: 'flex', gap: '0.5rem' }}>
-                        {isPending ? (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => handleProductReview(p.id, p.name, true)}
-                              style={{
-                                flex: 1,
-                                background: '#15803d',
-                                color: '#ffffff',
-                                border: 'none',
-                                borderRadius: '6px',
-                                padding: '0.6rem',
-                                fontSize: '0.825rem',
-                                fontWeight: 700,
-                                cursor: 'pointer',
-                              }}
-                            >
-                              ✓ Approve Listing
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleProductReview(p.id, p.name, false)}
-                              style={{
-                                background: '#fee2e2',
-                                color: '#b91c1c',
-                                border: '1px solid #fecaca',
-                                borderRadius: '6px',
-                                padding: '0.6rem 0.9rem',
-                                fontSize: '0.825rem',
-                                fontWeight: 600,
-                                cursor: 'pointer',
-                              }}
-                            >
-                              ✕ Reject
-                            </button>
-                          </>
-                        ) : (
-                          <div style={{ fontSize: '0.8rem', color: '#16a34a', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                            <span>✓</span> Available in customer store
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* 4. RENTALS TAB */}
-      {activeTab === 'rentals' && (
-        <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-            <div>
-              <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#001533', margin: '0 0 0.25rem' }}>
-                Customer Rentals &amp; Bookings
-              </h2>
-              <p style={{ color: '#64748b', fontSize: '0.875rem', margin: 0 }}>
-                Track equipment dispatches, active rental agreements, and return deadlines.
-              </p>
-            </div>
-            <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#00337e', background: '#f0f7ff', padding: '0.35rem 0.75rem', borderRadius: '6px' }}>
-              Total Orders: {rentals.length}
-            </div>
-          </div>
-
-          {rentals.length === 0 ? (
-            <div
-              style={{
-                background: '#ffffff',
-                borderRadius: '16px',
-                border: '1px solid #e2e8f0',
-                padding: '3.5rem 2rem',
-                textAlign: 'center',
-                color: '#64748b',
-              }}
-            >
-              <div style={{ fontSize: '3rem', marginBottom: '0.75rem' }}>🛒</div>
-              <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#001533', margin: '0 0 0.5rem' }}>
-                No Active Rentals Yet
-              </h3>
-              <p style={{ margin: 0, maxWidth: '420px', marginInline: 'auto', fontSize: '0.9rem', lineHeight: 1.5 }}>
-                When customers book equipment on Jain Solutions, their orders and rental dates will appear here for management.
-              </p>
-            </div>
-          ) : (
-            <div style={{ background: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0', overflow: 'hidden' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.875rem' }}>
-                <thead>
-                  <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569', fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase' }}>
-                    <th style={{ padding: '0.85rem 1rem' }}>Order ID</th>
-                    <th style={{ padding: '0.85rem 1rem' }}>Equipment</th>
-                    <th style={{ padding: '0.85rem 1rem' }}>Rental Period</th>
-                    <th style={{ padding: '0.85rem 1rem' }}>Total Fee</th>
-                    <th style={{ padding: '0.85rem 1rem' }}>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rentals.map((r) => (
-                    <tr key={r.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                      <td style={{ padding: '0.85rem 1rem', fontWeight: 700, color: '#00337e' }}>
-                        {r.rentalId}
-                      </td>
-                      <td style={{ padding: '0.85rem 1rem' }}>
-                        <div style={{ fontWeight: 600, color: '#001533' }}>{r.productName}</div>
-                        <div style={{ color: '#64748b', fontSize: '0.8rem' }}>{r.category}</div>
-                      </td>
-                      <td style={{ padding: '0.85rem 1rem', fontSize: '0.825rem', color: '#334155' }}>
-                        {new Date(r.startDate).toLocaleDateString()} &rarr; {new Date(r.endDate).toLocaleDateString()}
-                      </td>
-                      <td style={{ padding: '0.85rem 1rem', fontWeight: 700, color: '#001533' }}>
-                        ₹{r.totalAmount.toLocaleString('en-IN')}
-                      </td>
-                      <td style={{ padding: '0.85rem 1rem' }}>
-                        <span
-                          style={{
-                            display: 'inline-block',
-                            padding: '0.2rem 0.55rem',
-                            borderRadius: '4px',
-                            fontSize: '0.75rem',
-                            fontWeight: 700,
-                            background: r.rentalStatus === 'ACTIVE' ? '#dcfce7' : '#f1f5f9',
-                            color: r.rentalStatus === 'ACTIVE' ? '#166534' : '#475569',
-                          }}
-                        >
-                          {r.rentalStatus}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* 5. PARTNER REFERRALS TAB */}
-      {activeTab === 'referrals' && (
-        <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-            <div>
-              <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#001533', margin: '0 0 0.25rem' }}>
-                Commercial Partner Leads
-              </h2>
-              <p style={{ color: '#64748b', fontSize: '0.875rem', margin: 0 }}>
-                Enterprise and vendor referral leads submitted by commercial affiliates.
-              </p>
-            </div>
-          </div>
-
-          {referrals.length === 0 ? (
-            <div
-              style={{
-                background: '#ffffff',
-                borderRadius: '16px',
-                border: '1px solid #e2e8f0',
-                padding: '3.5rem 2rem',
-                textAlign: 'center',
-                color: '#64748b',
-              }}
-            >
-              <div style={{ fontSize: '3rem', marginBottom: '0.75rem' }}>🤝</div>
-              <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#001533', margin: '0 0 0.5rem' }}>
-                No Partner Referrals Yet
-              </h3>
-              <p style={{ margin: 0, maxWidth: '420px', marginInline: 'auto', fontSize: '0.9rem', lineHeight: 1.5 }}>
-                When commercial partners submit client leads, they will appear here with contact information.
-              </p>
-            </div>
-          ) : (
-            <div style={{ background: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0', overflow: 'hidden' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.875rem' }}>
-                <thead>
-                  <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569', fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase' }}>
-                    <th style={{ padding: '0.85rem 1rem' }}>Client / Company</th>
-                    <th style={{ padding: '0.85rem 1rem' }}>Contact</th>
-                    <th style={{ padding: '0.85rem 1rem' }}>Location</th>
-                    <th style={{ padding: '0.85rem 1rem' }}>Lead Type</th>
-                    <th style={{ padding: '0.85rem 1rem' }}>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {referrals.map((ref) => (
-                    <tr key={ref.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                      <td style={{ padding: '0.85rem 1rem', fontWeight: 700, color: '#001533' }}>
-                        {ref.name}
-                        {ref.company && <div style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 400 }}>{ref.company}</div>}
-                      </td>
-                      <td style={{ padding: '0.85rem 1rem', fontSize: '0.825rem' }}>
-                        <div>{ref.contactEmail}</div>
-                        <div style={{ color: '#64748b' }}>{ref.contactPhone}</div>
-                      </td>
-                      <td style={{ padding: '0.85rem 1rem', color: '#64748b' }}>{ref.location || '—'}</td>
-                      <td style={{ padding: '0.85rem 1rem', fontWeight: 600 }}>{ref.referralType}</td>
-                      <td style={{ padding: '0.85rem 1rem' }}>
-                        <span style={{ padding: '0.2rem 0.55rem', borderRadius: '4px', fontSize: '0.75rem', fontWeight: 700, background: '#f1f5f9', color: '#334155' }}>
-                          {ref.status}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* 6. TECHNICIAN TASKS TAB */}
-      {activeTab === 'tasks' && (
-        <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-            <div>
-              <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#001533', margin: '0 0 0.25rem' }}>
-                Field &amp; Service Work Orders
-              </h2>
-              <p style={{ color: '#64748b', fontSize: '0.875rem', margin: 0 }}>
-                Equipment delivery, installation, and on-site maintenance dispatches.
-              </p>
-            </div>
-          </div>
-
-          {tasks.length === 0 ? (
-            <div
-              style={{
-                background: '#ffffff',
-                borderRadius: '16px',
-                border: '1px solid #e2e8f0',
-                padding: '3.5rem 2rem',
-                textAlign: 'center',
-                color: '#64748b',
-              }}
-            >
-              <div style={{ fontSize: '3rem', marginBottom: '0.75rem' }}>🔧</div>
-              <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#001533', margin: '0 0 0.5rem' }}>
-                No Field Tasks Scheduled
-              </h3>
-              <p style={{ margin: 0, maxWidth: '420px', marginInline: 'auto', fontSize: '0.9rem', lineHeight: 1.5 }}>
-                Delivery, installation, and inspection tasks assigned to technicians will show up here.
-              </p>
-            </div>
-          ) : (
-            <div style={{ background: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0', overflow: 'hidden' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.875rem' }}>
-                <thead>
-                  <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569', fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase' }}>
-                    <th style={{ padding: '0.85rem 1rem' }}>Task ID</th>
-                    <th style={{ padding: '0.85rem 1rem' }}>Service Type</th>
-                    <th style={{ padding: '0.85rem 1rem' }}>Customer &amp; Location</th>
-                    <th style={{ padding: '0.85rem 1rem' }}>Equipment</th>
-                    <th style={{ padding: '0.85rem 1rem' }}>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {tasks.map((tsk) => (
-                    <tr key={tsk.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                      <td style={{ padding: '0.85rem 1rem', fontWeight: 700, color: '#00337e' }}>
-                        {tsk.taskId}
-                      </td>
-                      <td style={{ padding: '0.85rem 1rem', fontWeight: 600 }}>{tsk.taskType}</td>
-                      <td style={{ padding: '0.85rem 1rem' }}>
-                        <div style={{ fontWeight: 600, color: '#001533' }}>{tsk.customerName}</div>
-                        <div style={{ color: '#64748b', fontSize: '0.8rem' }}>{tsk.customerAddress}</div>
-                      </td>
-                      <td style={{ padding: '0.85rem 1rem', color: '#001533' }}>{tsk.productName}</td>
-                      <td style={{ padding: '0.85rem 1rem' }}>
-                        <span style={{ padding: '0.2rem 0.55rem', borderRadius: '4px', fontSize: '0.75rem', fontWeight: 700, background: '#f1f5f9', color: '#334155' }}>
-                          {tsk.status}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
         </div>
       )}
 

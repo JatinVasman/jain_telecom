@@ -4,7 +4,7 @@
 
 - **Node.js**: >= 20.0.0
 - **pnpm**: >= 9.0.0
-- **Docker & Docker Compose**: For PostgreSQL and Redis containers
+- **Docker & Docker Compose**: For the PostgreSQL container
 
 ## Setup Steps
 

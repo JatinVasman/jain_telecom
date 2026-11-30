@@ -14,10 +14,7 @@
     ],
     "paths": {
       "@/*": ["./src/*"],
-      "@rental-platform/types": ["../../packages/types/src"],
-      "@rental-platform/validation": ["../../packages/validation/src"],
-      "@rental-platform/config": ["../../packages/config/src"],
-      "@rental-platform/ui": ["../../packages/ui/src"]
+      "@rental-platform/types": ["../../packages/types/src"]
     },
     "allowJs": true,
     "noEmit": true,

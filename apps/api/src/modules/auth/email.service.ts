@@ -1,15 +1,15 @@
-import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { createTransport, Transporter } from 'nodemailer';
+import { Resend } from 'resend';
 
-const SMTP_TIMEOUT_MS = 15_000;
+const SEND_TIMEOUT_MS = 15_000;
 
 export interface EmailOptions {
   to: string;
   subject: string;
   text: string;
   html: string;
-  replyTo?: { name: string; address: string };
+  replyTo?: string;
 }
 
 export interface IEmailService {
@@ -29,67 +29,42 @@ function escapeHtml(value: string): string {
 }
 
 @Injectable()
-export class EmailService implements IEmailService, OnModuleInit, OnModuleDestroy {
+export class EmailService implements IEmailService, OnModuleInit {
   private readonly logger = new Logger(EmailService.name);
   private readonly webUrl: string;
   private readonly fromEmail: string;
   private readonly fromName: string;
   private readonly provider: string;
-  private readonly transporter: Transporter | null;
+  private readonly resend: Resend | null;
 
   constructor(private readonly configService: ConfigService) {
     this.webUrl = this.configService.get<string>('webUrl', 'http://localhost:3000');
     this.fromEmail = this.configService.get<string>('email.fromEmail', 'noreply@jainsolutions.local');
     this.fromName = this.configService.get<string>('email.fromName', 'Jain Solutions Marketplace');
     this.provider = this.configService.get<string>('email.provider', 'console');
-    this.transporter = this.provider === 'smtp' ? this.createSmtpTransport() : null;
+    // A typo or a retired provider must not silently fall back to discarding mail
+    if (!['console', 'resend'].includes(this.provider)) {
+      throw new Error(`EMAIL_PROVIDER must be "console" or "resend", not "${this.provider}"`);
+    }
+    this.resend = this.provider === 'resend' ? this.createResendClient() : null;
   }
 
-  private createSmtpTransport(): Transporter {
-    const host = this.configService.get<string>('email.smtpHost');
-    const user = this.configService.get<string>('email.smtpUser');
-    const pass = this.configService.get<string>('email.smtpPass');
-    const port = this.configService.get<number>('email.smtpPort', 587);
-
-    if (!host) throw new Error('SMTP_HOST is required when EMAIL_PROVIDER=smtp');
-    if (!!user !== !!pass) throw new Error('SMTP_USER and SMTP_PASS must be set together');
-
-    // Port 465 is TLS from the first byte; other ports must upgrade with STARTTLS, so passwords
-    // and messages are never sent in clear text (a mail catcher on this machine is exempt).
-    const secure = port === 465;
-    const isLoopback = ['localhost', '127.0.0.1', '::1'].includes(host);
-
-    return createTransport({
-      host,
-      port,
-      secure,
-      requireTLS: !secure && !isLoopback,
-      auth: user && pass ? { user, pass } : undefined,
-      pool: true,
-      connectionTimeout: SMTP_TIMEOUT_MS,
-      greetingTimeout: SMTP_TIMEOUT_MS,
-      socketTimeout: SMTP_TIMEOUT_MS,
-      disableFileAccess: true,
-      disableUrlAccess: true,
-    });
+  private createResendClient(): Resend {
+    const apiKey = this.configService.get<string>('email.resendApiKey');
+    if (!apiKey) throw new Error('RESEND_API_KEY is required when EMAIL_PROVIDER=resend');
+    // Resend rejects senders outside your verified domains, so there is no usable default
+    if (!this.configService.get<string>('email.fromEmail')) {
+      throw new Error('EMAIL_FROM is required when EMAIL_PROVIDER=resend');
+    }
+    return new Resend(apiKey);
   }
 
   onModuleInit(): void {
-    if (!this.transporter) {
-      if (this.configService.get<string>('nodeEnv') === 'production') {
-        this.logger.error('EMAIL_PROVIDER is not "smtp": no emails will be delivered.');
-      }
-      return;
+    if (this.resend) {
+      this.logger.log(`Sending email through Resend as ${this.fromEmail}`);
+    } else if (this.configService.get<string>('nodeEnv') === 'production') {
+      this.logger.error('EMAIL_PROVIDER is not "resend": no emails will be delivered.');
     }
-    // Reported at startup without blocking it, so a bad password is noticed before a customer is
-    void this.transporter.verify().then(
-      () => this.logger.log('SMTP connection verified'),
-      (err: unknown) => this.logger.error(`SMTP connection failed: ${(err as Error).message}`),
-    );
-  }
-
-  onModuleDestroy(): void {
-    this.transporter?.close();
   }
 
   async sendVerificationEmail(to: string, name: string, token: string): Promise<boolean> {
@@ -198,7 +173,7 @@ export class EmailService implements IEmailService, OnModuleInit, OnModuleDestro
 
     return this.dispatchEmail({
       to,
-      replyTo: { name: enquiry.name, address: enquiry.email },
+      replyTo: enquiry.email,
       subject: `New enquiry ${enquiry.referenceCode}: ${enquiry.subject}`,
       text: `${rows.map(([k, v]) => `${k}: ${v}`).join('\n')}\n\n${enquiry.message}`,
       html: `
@@ -217,23 +192,28 @@ export class EmailService implements IEmailService, OnModuleInit, OnModuleDestro
 
   async sendTestEmail(to: string): Promise<boolean> {
     const text = 'Your Jain Solutions email settings are working.';
-    return this.dispatchEmail({ to, subject: 'SMTP test — Jain Solutions', text, html: `<p>${text}</p>` });
+    return this.dispatchEmail({ to, subject: 'Email test — Jain Solutions', text, html: `<p>${text}</p>` });
   }
 
   private async dispatchEmail(email: EmailOptions): Promise<boolean> {
     // Header and log lines stay on one line whatever a visitor typed
     const options = { ...email, subject: email.subject.replace(/\s+/g, ' ').trim() };
     try {
-      if (this.transporter) {
-        await this.transporter.sendMail({
-          from: { name: this.fromName, address: this.fromEmail },
-          to: options.to,
-          replyTo: options.replyTo,
-          subject: options.subject,
-          text: options.text,
-          html: options.html,
-        });
-        this.logger.log(`Email sent to ${options.to}: "${options.subject}"`);
+      if (this.resend) {
+        // The SDK reports failures in `error` instead of throwing, and has no timeout of its own
+        const { data, error } = await this.resend.emails.send(
+          {
+            from: `${this.fromName} <${this.fromEmail}>`,
+            to: options.to,
+            replyTo: options.replyTo,
+            subject: options.subject,
+            text: options.text,
+            html: options.html,
+          },
+          { signal: AbortSignal.timeout(SEND_TIMEOUT_MS) },
+        );
+        if (error) throw new Error(`Resend ${error.name}: ${error.message}`);
+        this.logger.log(`Email sent to ${options.to}: "${options.subject}" (Resend id ${data.id})`);
         return true;
       }
 

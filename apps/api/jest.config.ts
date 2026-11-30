@@ -9,8 +9,6 @@ const config: Config = {
   },
   moduleNameMapper: {
     '^@rental-platform/types$': '<rootDir>/../../../packages/types/src',
-    '^@rental-platform/validation$': '<rootDir>/../../../packages/validation/src',
-    '^@rental-platform/config$': '<rootDir>/../../../packages/config/src',
   },
   transformIgnorePatterns: [
     'node_modules/(?!.*(@nestjs/jwt)/)',

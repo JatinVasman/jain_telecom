@@ -84,6 +84,11 @@ export default function CareersPage() {
         </h2>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          {JOB_LISTINGS.length === 0 && (
+            <p style={{ color: 'var(--text-muted)' }}>
+              There are no open positions right now. Please check back later.
+            </p>
+          )}
           {JOB_LISTINGS.map((job) => (
             <div
               key={job.id}
@@ -125,12 +130,6 @@ export default function CareersPage() {
               </div>
             </div>
           ))}
-        </div>
-
-        <div style={{ textAlign: 'center', marginTop: '2.5rem' }}>
-          <Link href="/jobs" className="btn btn-secondary btn-lg">
-            Explore All Open Roles & Department Filters →
-          </Link>
         </div>
       </div>
     </div>

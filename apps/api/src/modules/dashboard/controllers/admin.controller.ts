@@ -14,7 +14,7 @@ import { Roles } from '../../auth/decorators/roles.decorator';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { DashboardService } from '../dashboard.service';
 import { AuthUser, RoleType } from '@rental-platform/types';
-import { ReviewProductDto, UpdateRoleApprovalDto, UpdateUserStatusDto } from '../dto/dashboard.dto';
+import { UpdateRoleApprovalDto, UpdateUserStatusDto } from '../dto/dashboard.dto';
 
 const ALL_ADMIN_ROLES = [
   RoleType.SUPER_ADMIN,
@@ -28,7 +28,6 @@ const ALL_ADMIN_ROLES = [
 
 // Every admin role can view the console, but account changes need a managing role
 const USER_MANAGER_ROLES = [RoleType.SUPER_ADMIN, RoleType.ADMIN, RoleType.OPERATIONS];
-const CATALOGUE_ROLES = [...USER_MANAGER_ROLES, RoleType.CATALOGUE_MANAGER];
 
 @Controller('admin')
 @UseGuards(AuthGuard, RolesGuard)
@@ -76,41 +75,6 @@ export class AdminDashboardController {
       body.approvalStatus,
       adminUser.email,
     );
-  }
-
-  @Get('products')
-  async getProducts() {
-    return this.dashboardService.getOwnerProducts();
-  }
-
-  @Patch('products/:id/approval')
-  @Roles(...CATALOGUE_ROLES)
-  async approveProduct(
-    @Param('id') productId: string,
-    @Body() body: ReviewProductDto,
-    @CurrentUser() adminUser: AuthUser,
-  ) {
-    return this.dashboardService.approveProductListing(
-      productId,
-      body.approved,
-      body.reason,
-      adminUser.email,
-    );
-  }
-
-  @Get('rentals')
-  async getRentals() {
-    return this.dashboardService.getCustomerRentals();
-  }
-
-  @Get('referrals')
-  async getReferrals() {
-    return this.dashboardService.getPartnerReferrals();
-  }
-
-  @Get('tasks')
-  async getTasks() {
-    return this.dashboardService.getTechnicianTasks();
   }
 
   @Get('audit-logs')

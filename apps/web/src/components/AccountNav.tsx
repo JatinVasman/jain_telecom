@@ -10,7 +10,6 @@ export const AccountNav: React.FC = () => {
   const { user, logout } = useAuth();
 
   const links = [
-    { href: '/account', label: 'Overview', icon: '🏠' },
     { href: '/account/profile', label: 'Profile', icon: '👤' },
     { href: '/account/security', label: 'Security', icon: '🔒' },
     { href: '/account/sessions', label: 'Active Sessions', icon: '💻' },

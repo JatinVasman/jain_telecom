@@ -17,6 +17,7 @@ interface AccountTypeOption {
   approvalNote: string;
 }
 
+// Only customers can sign up until the other portals are enabled
 const ACCOUNT_TYPES: AccountTypeOption[] = [
   {
     type: RoleType.CUSTOMER,
@@ -25,38 +26,6 @@ const ACCOUNT_TYPES: AccountTypeOption[] = [
     icon: '🛒',
     description: 'Browse, discover, and rent power, electronics, camera, vehicle, and tool equipment.',
     approvalNote: 'Instant activation upon email verification.',
-  },
-  {
-    type: RoleType.PRODUCT_OWNER,
-    title: 'Product Owner',
-    badge: 'Suppliers',
-    icon: '📦',
-    description: 'List your commercial or industrial equipment, manage rental bookings, and earn revenue.',
-    approvalNote: 'Requires operational review before equipment can be published.',
-  },
-  {
-    type: RoleType.PARTNER,
-    title: 'Commercial Partner',
-    badge: 'Affiliates',
-    icon: '🤝',
-    description: 'Refer corporate customers, introduce inventory owners, and track referral commissions.',
-    approvalNote: 'Subject to partnership agreement and platform compliance review.',
-  },
-  {
-    type: RoleType.FREELANCER,
-    title: 'Field Technician',
-    badge: 'Operators',
-    icon: '🔧',
-    description: 'Provide equipment installation, pickup & drop dispatches, and return inspection services.',
-    approvalNote: 'Requires credential and skill review before task assignments.',
-  },
-  {
-    type: RoleType.JOB_SEEKER,
-    title: 'Job Seeker',
-    badge: 'Careers',
-    icon: '💼',
-    description: 'Apply for platform positions, submit your resume, and track job applications.',
-    approvalNote: 'Requires profile review by platform HR specialists.',
   },
 ];
 

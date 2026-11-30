@@ -18,14 +18,6 @@ const FAQ_ITEMS = [
     a: 'Yes. High-value equipment requires a refundable security deposit that is held in escrow during the rental period. Once the asset is returned and checked at our hub, the deposit is processed back to your original payment method within 24 to 48 hours.',
   },
   {
-    q: 'Can I extend my rental duration while the equipment is in use?',
-    a: 'Yes. You can request tenure extension directly from your customer account dashboard subject to availability and schedule confirmation.',
-  },
-  {
-    q: 'How do I list my own equipment as an Owner?',
-    a: 'Navigate to the Product Owner portal, submit your business or individual verification, and list your items with photos, specifications, and daily/weekly rates. Our hub managers will review and approve listings.',
-  },
-  {
     q: 'What happens if equipment malfunctions on-site?',
     a: 'We offer rapid technical replacement or dispatch freelance technicians from our regional network to resolve on-site issues immediately.',
   },
