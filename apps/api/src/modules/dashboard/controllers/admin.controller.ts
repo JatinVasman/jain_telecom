@@ -6,8 +6,14 @@ import {
   Param,
   Query,
   ParseEnumPipe,
+  ParseUUIDPipe,
   UseGuards,
+  Res,
+  NotFoundException,
 } from '@nestjs/common';
+import { Response } from 'express';
+import { AuthService } from '../../auth/auth.service';
+import { sendAvatar } from '../../auth/send-avatar';
 import { AuthGuard } from '../../auth/guards/auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
 import { Roles } from '../../auth/decorators/roles.decorator';
@@ -33,7 +39,10 @@ const USER_MANAGER_ROLES = [RoleType.SUPER_ADMIN, RoleType.ADMIN, RoleType.OPERA
 @UseGuards(AuthGuard, RolesGuard)
 @Roles(...ALL_ADMIN_ROLES)
 export class AdminDashboardController {
-  constructor(private readonly dashboardService: DashboardService) {}
+  constructor(
+    private readonly dashboardService: DashboardService,
+    private readonly authService: AuthService,
+  ) {}
 
   @Get('dashboard')
   async getDashboard() {
@@ -47,6 +56,13 @@ export class AdminDashboardController {
     @Query('status') status?: string,
   ) {
     return this.dashboardService.getAllUsers(search, role, status);
+  }
+
+  @Get('users/:id/avatar')
+  async getUserAvatar(@Param('id', ParseUUIDPipe) userId: string, @Res() response: Response) {
+    const avatar = await this.authService.getAvatar(userId);
+    if (!avatar) throw new NotFoundException('No profile picture');
+    sendAvatar(response, avatar);
   }
 
   @Patch('users/:id/status')

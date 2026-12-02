@@ -2,14 +2,15 @@ import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
+  IsDateString,
   IsEmail,
   IsEnum,
   IsIn,
   IsInt,
   IsNotEmpty,
-  IsNumber,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
   Max,
   MaxLength,
@@ -20,9 +21,12 @@ import {
   AccountStatus,
   ApprovalStatus,
   ProductListingStatus,
+  ReferralStatus,
   ReferralType,
   TechnicianTaskStatus,
+  TechnicianTaskType,
 } from '@rental-platform/types';
+import { IsIndianMobile } from '../../../common/validation/indian-mobile';
 
 const Trim = () => Transform(({ value }) => (typeof value === 'string' ? value.trim() : value));
 
@@ -107,13 +111,13 @@ export class AddOwnerProductDto {
   category!: string;
 
   @Type(() => Number)
-  @IsNumber()
+  @IsInt({ message: 'Daily rate must be a whole number of rupees' })
   @Min(0)
   @Max(10_000_000)
   dailyRate!: number;
 
   @Type(() => Number)
-  @IsNumber()
+  @IsInt({ message: 'Security deposit must be a whole number of rupees' })
   @Min(0)
   @Max(100_000_000)
   securityDeposit!: number;
@@ -138,6 +142,7 @@ export class AddOwnerProductDto {
 
   @Trim()
   @IsString()
+  @IsNotEmpty({ message: 'Location is required' })
   @MaxLength(120)
   location!: string;
 
@@ -179,13 +184,12 @@ export class SubmitReferralDto {
   @IsEmail({}, { message: 'A valid contact email is required' })
   contactEmail!: string;
 
-  @Trim()
-  @IsString()
-  @MaxLength(30)
+  @IsIndianMobile()
   contactPhone!: string;
 
   @Trim()
   @IsString()
+  @IsNotEmpty({ message: 'Location is required' })
   @MaxLength(120)
   location!: string;
 
@@ -194,15 +198,27 @@ export class SubmitReferralDto {
 
   @Trim()
   @IsString()
+  @IsNotEmpty({ message: 'Please describe the requirement' })
   @MaxLength(2000)
   description!: string;
 }
 
 // ── Technician ──
-export class UpdateTaskStatusDto {
-  @IsEnum(TechnicianTaskStatus)
-  status!: TechnicianTaskStatus;
+// Technicians move their own work along; assigning and cancelling belong to administrators
+export const TECHNICIAN_SETTABLE_STATUSES = [
+  TechnicianTaskStatus.ACCEPTED,
+  TechnicianTaskStatus.IN_PROGRESS,
+  TechnicianTaskStatus.ON_HOLD,
+  TechnicianTaskStatus.COMPLETED,
+] as const;
 
+export class UpdateTaskStatusDto {
+  @IsIn(TECHNICIAN_SETTABLE_STATUSES, {
+    message: 'Status must be ACCEPTED, IN_PROGRESS, ON_HOLD or COMPLETED',
+  })
+  status!: (typeof TECHNICIAN_SETTABLE_STATUSES)[number];
+
+  @Trim()
   @IsOptional()
   @IsString()
   @MaxLength(2000)
@@ -212,6 +228,7 @@ export class UpdateTaskStatusDto {
   @IsBoolean()
   damageReported?: boolean;
 
+  @Trim()
   @IsOptional()
   @IsString()
   @MaxLength(2000)
@@ -252,7 +269,7 @@ export class UpdateResumeDto {
 
   @IsOptional()
   @Type(() => Number)
-  @IsNumber()
+  @IsInt({ message: 'Years of experience must be a whole number' })
   @Min(0)
   @Max(70)
   yearsOfExperience?: number;
@@ -267,6 +284,7 @@ export class UpdateResumeDto {
   @IsOptional()
   @IsString()
   @MaxLength(500)
+  @Matches(SAFE_URL, { message: 'Portfolio URL must start with https://' })
   portfolioUrl?: string;
 }
 
@@ -281,12 +299,101 @@ export class UpdateRoleApprovalDto {
   approvalStatus!: ApprovalStatus;
 }
 
-export class ReviewProductDto {
+export class ReviewListingDto {
   @IsBoolean()
   approved!: boolean;
 
+  // Required when rejecting, so the owner knows what to fix
+  @Trim()
   @IsOptional()
   @IsString()
   @MaxLength(500)
   reason?: string;
+}
+
+export class UpdateReferralDto {
+  @IsOptional()
+  @IsEnum(ReferralStatus)
+  status?: ReferralStatus;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'Commission must be a whole number of rupees' })
+  @Min(0)
+  @Max(10_000_000)
+  commissionAmount?: number;
+
+  @IsOptional()
+  @IsIn(['UNPAID', 'PROCESSING', 'PAID'])
+  payoutStatus?: 'UNPAID' | 'PROCESSING' | 'PAID';
+
+  @Trim()
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  adminNotes?: string;
+}
+
+export class CreateTaskDto {
+  @IsEnum(TechnicianTaskType)
+  taskType!: TechnicianTaskType;
+
+  @IsIn(['LOW', 'MEDIUM', 'HIGH', 'URGENT'])
+  priority!: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+
+  @Trim()
+  @IsString()
+  @IsNotEmpty({ message: 'Customer name is required' })
+  @MaxLength(150)
+  customerName!: string;
+
+  @IsIndianMobile()
+  customerPhone!: string;
+
+  @Trim()
+  @IsString()
+  @IsNotEmpty({ message: 'Site address is required' })
+  @MaxLength(300)
+  customerAddress!: string;
+
+  @Trim()
+  @IsString()
+  @IsNotEmpty({ message: 'Equipment name is required' })
+  @MaxLength(150)
+  productName!: string;
+
+  @Trim()
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  productSerial?: string;
+
+  @IsDateString({}, { message: 'Choose a valid date and time' })
+  scheduledAt!: string;
+
+  @Trim()
+  @IsString()
+  @IsNotEmpty({ message: 'Instructions are required' })
+  @MaxLength(2000)
+  instructions!: string;
+
+  @IsOptional()
+  @IsUUID('all', { message: 'Choose a technician from the list' })
+  technicianId?: string;
+}
+
+export class UpdateTaskDto {
+  // null removes the current technician
+  @IsOptional()
+  @IsUUID('all', { message: 'Choose a technician from the list' })
+  technicianId?: string | null;
+
+  // Administrators cancel a task or reopen a cancelled one
+  @IsOptional()
+  @IsIn([TechnicianTaskStatus.ASSIGNED, TechnicianTaskStatus.CANCELLED])
+  status?: TechnicianTaskStatus.ASSIGNED | TechnicianTaskStatus.CANCELLED;
+
+  @IsOptional()
+  @IsDateString({}, { message: 'Choose a valid date and time' })
+  scheduledAt?: string;
 }

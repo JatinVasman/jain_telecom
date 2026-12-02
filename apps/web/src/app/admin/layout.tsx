@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'Admin Console',
-  description: 'Jain Solutions administration.',
+  description: 'Jain Telecom administration.',
   robots: { index: false },
 };
 

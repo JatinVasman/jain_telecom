@@ -14,7 +14,7 @@ export async function generateMetadata({ params }: JobDetailPageProps): Promise<
   const job = JOB_LISTINGS.find((j) => j.id === id);
   return {
     title: job ? `${job.title}` : 'Job Opening',
-    description: job ? job.description : 'Explore career opportunities at Jain Solutions.',
+    description: job ? job.description : 'Explore career opportunities at Jain Telecom.',
   };
 }
 
@@ -211,7 +211,7 @@ export default async function JobDetailPage({ params }: JobDetailPageProps) {
                 marginBottom: '0.75rem',
               }}
             >
-              Benefits & Perks at Jain Solutions
+              Benefits & Perks at Jain Telecom
             </h2>
             <div
               style={{

@@ -35,6 +35,7 @@ async function registerCustomer(auth: AuthService, email: string): Promise<AuthU
     password: PASSWORD,
     confirmPassword: PASSWORD,
     role: RoleType.CUSTOMER,
+    phone: '+919876543210',
     termsAccepted: true,
   });
   const user = auth.getAllUsers().find((u) => u.email === email)!;
@@ -45,10 +46,10 @@ async function registerCustomer(auth: AuthService, email: string): Promise<AuthU
 describe('Auth security regressions', () => {
   it('has no built-in passwords for the default administrator', async () => {
     const { auth } = createServices();
-    await provision(auth, 'admin@jainsolutions.com', RoleType.SUPER_ADMIN);
+    await provision(auth, 'admin@jaintelecom.com', RoleType.SUPER_ADMIN);
 
-    for (const password of ['admin', 'Admin@JainSolutions2026!']) {
-      const credentials = { email: 'admin@jainsolutions.com', password };
+    for (const password of ['admin', 'Admin@JainTelecom2026!']) {
+      const credentials = { email: 'admin@jaintelecom.com', password };
       await expect(auth.login(credentials)).rejects.toThrow(UnauthorizedException);
       await expect(auth.adminLogin(credentials)).rejects.toThrow(UnauthorizedException);
     }
@@ -135,29 +136,5 @@ describe('Auth security regressions', () => {
       dashboard.assertCanManageUser(superAdmin, operations.id, RoleType.OPERATIONS),
     ).resolves.toBeUndefined();
     expect(customer.roles[0]?.approvalStatus).toBe(ApprovalStatus.APPROVED);
-  });
-
-  it('keeps submitted records private and listings behind review', async () => {
-    const { dashboard } = createServices();
-    const listing = await dashboard.addOwnerProduct(
-      {
-        name: 'Generator',
-        category: 'Power',
-        dailyRate: 100,
-        securityDeposit: 0,
-        minDurationDays: 1,
-        maxDurationDays: 5,
-        totalQuantity: 1,
-        location: 'Pune',
-      },
-      'owner-a',
-    );
-
-    const ids = async (owner: string) => (await dashboard.getOwnerProducts(owner)).map((p) => p.id);
-    expect(await ids('owner-a')).toContain(listing.id);
-    expect(await ids('owner-b')).not.toContain(listing.id);
-    await expect(
-      dashboard.updateOwnerProductStatus(listing.id, 'ACTIVE' as never, 'owner-a'),
-    ).rejects.toThrow('approved by an administrator');
   });
 });

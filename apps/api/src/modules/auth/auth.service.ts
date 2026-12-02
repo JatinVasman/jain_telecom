@@ -18,6 +18,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { EmailService } from './email.service';
 import { RegisterDto } from './dto/register.dto';
+import { ParsedAvatar, parseAvatarDataUrl } from './avatar';
 import { LoginDto } from './dto/login.dto';
 import {
   AccountStatus,
@@ -49,6 +50,7 @@ interface InMemoryUser {
     approvalStatus: ApprovalStatus;
     assignedAt: Date;
   }>;
+  avatar?: ParsedAvatar & { updatedAt: Date };
 }
 
 interface InMemoryToken {
@@ -215,7 +217,7 @@ export class AuthService {
    */
   private async seedDefaultAdmin() {
     try {
-      const email = this.configService.get<string>('admin.email', 'admin@jainsolutions.com');
+      const email = this.configService.get<string>('admin.email', 'admin@jaintelecom.com');
       const configuredPassword = this.configService.get<string>('admin.password');
 
       if (!configuredPassword && this.isProduction) {
@@ -414,6 +416,7 @@ export class AuthService {
     if (dto.password !== dto.confirmPassword) {
       throw new BadRequestException('Passwords do not match');
     }
+    const avatar = dto.avatar ? parseAvatarDataUrl(dto.avatar) : null;
 
     const normalizedEmail = dto.email.trim().toLowerCase();
 
@@ -470,6 +473,7 @@ export class AuthService {
                 expiresAt,
               },
             },
+            ...(avatar && { avatar: { create: avatar } }),
             auditLogs: {
               create: {
                 event: 'REGISTER',
@@ -512,6 +516,7 @@ export class AuthService {
           assignedAt: new Date(),
         },
       ],
+      ...(avatar && { avatar: { ...avatar, updatedAt: new Date() } }),
     };
     this.memoryUsers.set(userId, inMemoryUser);
 
@@ -1313,6 +1318,7 @@ export class AuthService {
             roles: {
               include: { role: true },
             },
+            avatar: { select: { updatedAt: true } },
           },
         });
 
@@ -1330,6 +1336,7 @@ export class AuthService {
               approvalStatus: r.approvalStatus as ApprovalStatus,
               assignedAt: r.assignedAt,
             })),
+            avatarVersion: user.avatar?.updatedAt.getTime().toString(),
             createdAt: user.createdAt,
             updatedAt: user.updatedAt,
           };
@@ -1355,6 +1362,7 @@ export class AuthService {
         approvalStatus: r.approvalStatus,
         assignedAt: r.assignedAt,
       })),
+      avatarVersion: memUser.avatar?.updatedAt.getTime().toString(),
       createdAt: memUser.createdAt,
       updatedAt: memUser.updatedAt,
     };
@@ -1372,6 +1380,7 @@ export class AuthService {
         name: r.roleName,
         approvalStatus: r.approvalStatus,
       })),
+      avatarVersion: u.avatar?.updatedAt.getTime().toString() ?? null,
       createdAt: u.createdAt.toISOString(),
     }));
   }
@@ -1429,6 +1438,7 @@ export class AuthService {
             roles: {
               include: { role: true },
             },
+            avatar: { select: { updatedAt: true } },
           },
         });
         if (user) {
@@ -1489,8 +1499,87 @@ export class AuthService {
         approvalStatus: r.approvalStatus as ApprovalStatus,
         assignedAt: r.assignedAt,
       })),
+      avatarVersion: user.avatar?.updatedAt
+        ? new Date(user.avatar.updatedAt).getTime().toString()
+        : undefined,
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
     };
   }
+
+  // --- Profile picture ---
+
+  async getAvatar(userId: string): Promise<{ mimeType: string; data: Buffer } | null> {
+    if (await this.isDatabaseReady()) {
+      try {
+        const avatar = await this.prisma.userAvatar.findUnique({ where: { userId } });
+        return avatar ? { mimeType: avatar.mimeType, data: Buffer.from(avatar.data) } : null;
+      } catch (err: unknown) {
+        this.handleDatabaseFailure('avatar lookup', err);
+      }
+    }
+    return this.memoryUsers.get(userId)?.avatar ?? null;
+  }
+
+  /** Saves a new picture (data URL) for the user and returns the new version */
+  async setAvatar(userId: string, dataUrl: string): Promise<{ avatarVersion: string }> {
+    const avatar = parseAvatarDataUrl(dataUrl);
+    if (await this.isDatabaseReady()) {
+      try {
+        const saved = await this.prisma.userAvatar.upsert({
+          where: { userId },
+          create: { userId, ...avatar },
+          update: avatar,
+        });
+        return { avatarVersion: saved.updatedAt.getTime().toString() };
+      } catch (err: unknown) {
+        this.handleDatabaseFailure('avatar update', err);
+      }
+    }
+    const user = this.memoryUsers.get(userId);
+    if (!user) throw new NotFoundException('User not found');
+    user.avatar = { ...avatar, updatedAt: new Date() };
+    return { avatarVersion: user.avatar.updatedAt.getTime().toString() };
+  }
+
+  async removeAvatar(userId: string): Promise<void> {
+    if (await this.isDatabaseReady()) {
+      try {
+        await this.prisma.userAvatar.deleteMany({ where: { userId } });
+        return;
+      } catch (err: unknown) {
+        this.handleDatabaseFailure('avatar removal', err);
+      }
+    }
+    const user = this.memoryUsers.get(userId);
+    if (user) delete user.avatar;
+  }
+
+  /**
+   * Tells a user that an administrator approved or rejected their account type. Never awaited
+   * by callers' success path: the decision is saved whether or not the email goes out.
+   */
+  async notifyRoleDecision(userId: string, role: RoleType, status: ApprovalStatus): Promise<void> {
+    if (status !== ApprovalStatus.APPROVED && status !== ApprovalStatus.REJECTED) return;
+    try {
+      const user = await this.getUserById(userId);
+      if (!user) return;
+      await this.emailService.sendRoleStatusNotification(
+        user.email,
+        user.name,
+        ROLE_LABELS[role] ?? role,
+        status === ApprovalStatus.APPROVED ? 'Approved' : 'Not approved',
+      );
+    } catch (err: unknown) {
+      this.logger.warn(`Could not send the approval email: ${(err as Error).message}`);
+    }
+  }
 }
+
+const ROLE_LABELS: Partial<Record<RoleType, string>> = {
+  [RoleType.PRODUCT_OWNER]: 'Product Owner',
+  [RoleType.PARTNER]: 'Commercial Partner',
+  [RoleType.FREELANCER]: 'Field Technician',
+  [RoleType.JOB_SEEKER]: 'Job Seeker',
+  [RoleType.CUSTOMER]: 'Customer',
+};

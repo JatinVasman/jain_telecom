@@ -67,6 +67,8 @@ export interface AuthUser {
   status: AccountStatus;
   emailVerified: boolean;
   roles: AuthRoleItem[];
+  /** Changes whenever the profile picture changes; absent when there is none */
+  avatarVersion?: string;
   createdAt: Date | string;
   updatedAt: Date | string;
 }

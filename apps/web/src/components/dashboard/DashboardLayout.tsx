@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '../../context/auth-context';
+import { UserAvatar } from '../UserAvatar';
 import { RoleType } from '@rental-platform/types';
 
 export interface DashboardNavItem {
@@ -122,7 +123,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
             {roleTitle}
           </h2>
           <div style={{ fontSize: '0.8rem', color: '#64748b', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-            <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#16a34a' }} />
+            <UserAvatar name={user?.name} version={user?.avatarVersion} size={24} />
             <span>{user?.name || 'Authorized User'}</span>
           </div>
         </div>
@@ -284,7 +285,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
             </button>
             <div>
               <div style={{ fontSize: '0.8rem', color: '#64748b', marginBottom: '0.15rem' }}>
-                Jain Solutions Portal / <strong style={{ color: '#00337e' }}>{roleTitle}</strong>
+                Jain Telecom Portal / <strong style={{ color: '#00337e' }}>{roleTitle}</strong>
               </div>
               <h1 style={{ fontSize: '1.65rem', fontWeight: 800, color: '#001533', margin: 0, letterSpacing: '-0.02em' }}>
                 {navGroups.flatMap((g) => g.items).find((i) => i.id === activeItemId)?.label ?? roleTitle}

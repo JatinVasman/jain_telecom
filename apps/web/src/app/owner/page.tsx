@@ -10,6 +10,7 @@ import {
   DashboardNavGroup,
 } from '../../components/dashboard/DashboardLayout';
 import { DashboardStatCard } from '../../components/dashboard/DashboardStatCard';
+import { PendingApprovalNotice } from '../../components/PendingApprovalNotice';
 import { DashboardDataTable } from '../../components/dashboard/DashboardDataTable';
 import { DashboardModal } from '../../components/dashboard/DashboardModal';
 import {
@@ -52,6 +53,8 @@ export default function ProductOwnerDashboardPage() {
 
   const ownerRole = user?.roles?.find((r) => r.name === RoleType.PRODUCT_OWNER);
   const isApproved = ownerRole?.approvalStatus === ApprovalStatus.APPROVED;
+  // Until an administrator approves the account, the portal is replaced by a waiting screen
+  const hasPortalAccess = isApproved || isRoleApproved(RoleType.SUPER_ADMIN);
 
   const loadOwnerData = useCallback(async () => {
     setDataLoading(true);
@@ -80,10 +83,14 @@ export default function ProductOwnerDashboardPage() {
       } else if (!canAccess) {
         router.replace(getRoleLandingUrl(user));
       } else {
-        loadOwnerData();
+        if (hasPortalAccess) loadOwnerData();
       }
     }
-  }, [loading, isAuthenticated, canAccess, user, router, getRoleLandingUrl, loadOwnerData]);
+  }, [loading, isAuthenticated, canAccess, user, router, getRoleLandingUrl, loadOwnerData, hasPortalAccess]);
+
+  if (!loading && isAuthenticated && canAccess && !hasPortalAccess) {
+    return <PendingApprovalNotice accountLabel="Product Owner" status={ownerRole?.approvalStatus} />;
+  }
 
   if (loading || dataLoading) {
     return (
@@ -749,6 +756,7 @@ export default function ProductOwnerDashboardPage() {
                 </label>
                 <input
                   type="number"
+                  step={1}
                   min={1}
                   required
                   value={newProduct.totalQuantity}
@@ -765,6 +773,7 @@ export default function ProductOwnerDashboardPage() {
                 </label>
                 <input
                   type="number"
+                  step={1}
                   min={100}
                   required
                   value={newProduct.dailyRate}
@@ -778,6 +787,7 @@ export default function ProductOwnerDashboardPage() {
                 </label>
                 <input
                   type="number"
+                  step={1}
                   min={500}
                   required
                   value={newProduct.securityDeposit}

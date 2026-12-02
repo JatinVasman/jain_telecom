@@ -24,6 +24,14 @@ import {
   RoleType,
   EnquiryItem,
   EnquiryStatus,
+  AdminPortalSummary,
+  AdminListingItem,
+  AdminReferralItem,
+  AdminTaskItem,
+  AdminTechnicianOption,
+  AdminJobSeekerItem,
+  ReferralStatus,
+  TechnicianTaskType,
 } from '@rental-platform/types';
 import { request } from '../lib/http';
 
@@ -237,31 +245,83 @@ class DashboardService {
     );
   }
 
-  async getAdminProducts(): Promise<OwnerProductItem[]> {
-    return this.request<OwnerProductItem[]>('/admin/products');
+  // ── Portal data (listings, referrals, field tasks, job seekers) ──
+  async getAdminPortalSummary(): Promise<AdminPortalSummary> {
+    return this.request<AdminPortalSummary>('/admin/portal-summary');
   }
 
-  async approveProduct(
-    productId: string,
-    approved: boolean,
-    reason?: string,
-  ): Promise<OwnerProductItem> {
-    return this.request<OwnerProductItem>(`/admin/products/${encodeURIComponent(productId)}/approval`, {
+  async getAdminListings(): Promise<AdminListingItem[]> {
+    return this.request<AdminListingItem[]>('/admin/listings');
+  }
+
+  async reviewListing(listingId: string, approved: boolean, reason?: string): Promise<AdminListingItem> {
+    return this.request<AdminListingItem>(`/admin/listings/${encodeURIComponent(listingId)}/review`, {
       method: 'PATCH',
       body: JSON.stringify({ approved, reason }),
     });
   }
 
-  async getAdminRentals(): Promise<CustomerRentalItem[]> {
-    return this.request<CustomerRentalItem[]>('/admin/rentals');
+  async getAdminReferrals(): Promise<AdminReferralItem[]> {
+    return this.request<AdminReferralItem[]>('/admin/referrals');
   }
 
-  async getAdminReferrals(): Promise<PartnerReferralItem[]> {
-    return this.request<PartnerReferralItem[]>('/admin/referrals');
+  async updateReferral(
+    referralId: string,
+    changes: {
+      status?: ReferralStatus;
+      commissionAmount?: number;
+      payoutStatus?: 'UNPAID' | 'PROCESSING' | 'PAID';
+      adminNotes?: string;
+    },
+  ): Promise<AdminReferralItem> {
+    return this.request<AdminReferralItem>(`/admin/referrals/${encodeURIComponent(referralId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(changes),
+    });
   }
 
-  async getAdminTasks(): Promise<TechnicianTaskItem[]> {
-    return this.request<TechnicianTaskItem[]>('/admin/tasks');
+  async getAdminTasks(): Promise<AdminTaskItem[]> {
+    return this.request<AdminTaskItem[]>('/admin/tasks');
+  }
+
+  async getAdminTechnicians(): Promise<AdminTechnicianOption[]> {
+    return this.request<AdminTechnicianOption[]>('/admin/technicians');
+  }
+
+  async createTask(task: {
+    taskType: TechnicianTaskType;
+    priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+    customerName: string;
+    customerPhone: string;
+    customerAddress: string;
+    productName: string;
+    productSerial?: string;
+    scheduledAt: string;
+    instructions: string;
+    technicianId?: string;
+  }): Promise<AdminTaskItem> {
+    return this.request<AdminTaskItem>('/admin/tasks', {
+      method: 'POST',
+      body: JSON.stringify(task),
+    });
+  }
+
+  async updateTask(
+    taskId: string,
+    changes: {
+      technicianId?: string | null;
+      status?: TechnicianTaskStatus.ASSIGNED | TechnicianTaskStatus.CANCELLED;
+      scheduledAt?: string;
+    },
+  ): Promise<AdminTaskItem> {
+    return this.request<AdminTaskItem>(`/admin/tasks/${encodeURIComponent(taskId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(changes),
+    });
+  }
+
+  async getAdminJobSeekers(): Promise<AdminJobSeekerItem[]> {
+    return this.request<AdminJobSeekerItem[]>('/admin/job-seekers');
   }
 
   async getAdminEnquiries(): Promise<EnquiryItem[]> {

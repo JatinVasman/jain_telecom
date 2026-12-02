@@ -9,7 +9,7 @@ export default function HomePage() {
   return (
     <div>
       <h1 className="visually-hidden">
-        Jain Solutions — CCTV, networking, power and IT equipment for rent and purchase
+        Jain Telecom — CCTV, networking, power and IT equipment for rent and purchase
       </h1>
       {/* Promotional Carousel */}
       <PromoBanner />

@@ -6,7 +6,7 @@ import { AuthProvider } from '../context/auth-context';
 import { envConfig } from '../lib/config';
 
 const DESCRIPTION =
-  'Jain Solutions: One stop for all your needs. CCTV, networking, power backup, solar, EPABX, displays and IT infrastructure for rent and purchase.';
+  'Jain Telecom: One stop for all your needs. CCTV, networking, power backup, solar, EPABX, displays and IT infrastructure for rent and purchase.';
 
 export const viewport: Viewport = {
   width: 'device-width',
@@ -17,15 +17,15 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: {
-    template: '%s | Jain Solutions',
-    default: 'Jain Solutions — One stop for all your needs',
+    template: '%s | Jain Telecom',
+    default: 'Jain Telecom — One stop for all your needs',
   },
   description: DESCRIPTION,
   metadataBase: new URL(envConfig.siteUrl),
   openGraph: {
     type: 'website',
-    siteName: 'Jain Solutions',
-    title: 'Jain Solutions — One stop for all your needs',
+    siteName: 'Jain Telecom',
+    title: 'Jain Telecom — One stop for all your needs',
     description: DESCRIPTION,
     images: ['/hero/jain-hero-equipment.webp'],
   },

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   JAIN SOLUTIONS — DESIGN SYSTEM & BASE STYLES
+   JAIN TELECOM — DESIGN SYSTEM & BASE STYLES
    Logo-Driven Royal Cobalt Blue & Radiant Warm Gold Palette
    ========================================================================== */
 
@@ -171,10 +171,14 @@ button, input, select, textarea {
   top: 1rem;
   z-index: 1000;
   width: 100%;
+  /* Fixed footprint: only the pill shrinks when compact, so the page below never
+     moves. A changing height here shifted the content and made the scroll position
+     bounce back and forth across the compact threshold. */
+  height: var(--header-height);
   padding: 0 1.25rem;
   background: transparent;
   border-bottom: none;
-  transition: top 0.25s ease, margin-bottom 0.25s ease;
+  transition: top 0.25s ease;
   margin-bottom: 0.75rem;
 }
 
@@ -2245,7 +2249,11 @@ button, input, select, textarea {
 @media (max-width: 960px) {
   .site-header {
     top: 0.5rem;
+    height: 56px;
     padding: 0 0.75rem;
+  }
+  .site-header.is-scrolled .header-inner {
+    height: 56px;
   }
   .header-inner {
     padding: 0 0.85rem;
@@ -7508,9 +7516,206 @@ button:disabled {
   text-decoration: underline;
 }
 
+/* Profile pictures */
+.user-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #e2e8f0;
+}
+
+.user-avatar-initials {
+  background: #00337e;
+  color: #ffffff;
+  font-weight: 700;
+  line-height: 1;
+  user-select: none;
+}
+
+.avatar-picker {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.avatar-picker-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.avatar-picker-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.avatar-picker-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.avatar-picker-hint {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.avatar-picker-error {
+  font-size: 0.8rem;
+  color: #b91c1c;
+}
+
+.approval-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.85rem;
+  padding: clamp(1.5rem, 5vw, 2.5rem);
+  text-align: center;
+  background: #ffffff;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-lg);
+}
+
+.approval-notice h1 {
+  font-size: 1.4rem;
+  color: var(--text-title);
+  margin: 0;
+}
+
+.approval-notice p {
+  color: var(--text-muted);
+  margin: 0;
+  line-height: 1.55;
+}
+
+.approval-notice a:not(.btn) {
+  color: var(--accent-primary);
+  text-decoration: underline;
+}
+
+.approval-notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+  margin-top: 0.5rem;
+}
+
+/* Admin: portal data panels (listings, referrals, field tasks, job seekers) */
+.portal-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.portal-panel-head h2 {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--text-title);
+  margin: 0 0 0.25rem;
+}
+
+.portal-panel-head p {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  margin: 0;
+}
+
+.portal-badge {
+  display: inline-block;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.portal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  margin-top: 0.9rem;
+}
+
+.portal-edit {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  align-items: end;
+  gap: 0.75rem;
+  margin-top: 0.9rem;
+  padding-top: 0.9rem;
+  border-top: 1px dashed var(--border-light);
+}
+
+.portal-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.portal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.portal-field .form-input {
+  font-weight: 400;
+}
+
+.portal-field-wide {
+  grid-column: 1 / -1;
+}
+
+.portal-inline {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.portal-inline .form-input {
+  width: auto;
+  max-width: 280px;
+}
+
+.portal-note {
+  padding: 0.7rem 0.9rem;
+  margin-bottom: 1rem;
+  border-radius: var(--radius-md);
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+  font-size: 0.85rem;
+}
+
+.portal-error {
+  color: #b91c1c;
+  font-size: 0.85rem;
+}
+
+@media (max-width: 640px) {
+  .portal-form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* The floating header is offset by 1rem, so it needs matching space below it */
 @media (min-width: 769px) {
-  .site-header:not(.is-scrolled) {
+  .site-header {
     margin-bottom: 1.75rem;
   }
 

@@ -1,12 +1,32 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '../../../context/auth-context';
 import { AccountNav } from '../../../components/AccountNav';
+import { AvatarPicker } from '../../../components/AvatarPicker';
+import { authService } from '../../../services/auth.service';
 
 export default function AccountProfilePage() {
-  const { user, loading, isAuthenticated } = useAuth();
+  const { user, loading, isAuthenticated, refreshUser } = useAuth();
+  const [savingAvatar, setSavingAvatar] = useState(false);
+  const [avatarMessage, setAvatarMessage] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const changeAvatar = async (dataUrl: string | null) => {
+    if (!dataUrl && !window.confirm('Remove your profile picture?')) return;
+    setSavingAvatar(true);
+    setAvatarMessage(null);
+    try {
+      if (dataUrl) await authService.updateAvatar(dataUrl);
+      else await authService.removeAvatar();
+      await refreshUser();
+      setAvatarMessage({ ok: true, text: dataUrl ? 'Profile picture updated.' : 'Profile picture removed.' });
+    } catch (err: unknown) {
+      setAvatarMessage({ ok: false, text: (err as Error)?.message || 'The picture could not be saved.' });
+    } finally {
+      setSavingAvatar(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -47,6 +67,25 @@ export default function AccountProfilePage() {
         <h2 style={{ fontSize: '1.25rem', fontWeight: 700, margin: '0 0 1.5rem' }}>
           Personal Information & Identity
         </h2>
+
+        <div style={{ marginBottom: '1.75rem' }}>
+          <AvatarPicker
+            name={user.name}
+            value={null}
+            savedVersion={user.avatarVersion}
+            onChange={changeAvatar}
+            disabled={savingAvatar}
+            hint={savingAvatar ? 'Saving…' : 'JPEG, PNG or WebP; we crop it to a square.'}
+          />
+          {avatarMessage && (
+            <p
+              role={avatarMessage.ok ? 'status' : 'alert'}
+              style={{ margin: '0.5rem 0 0', fontSize: '0.85rem', color: avatarMessage.ok ? '#15803d' : '#b91c1c' }}
+            >
+              {avatarMessage.text}
+            </p>
+          )}
+        </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '1.5rem' }}>
           <div>

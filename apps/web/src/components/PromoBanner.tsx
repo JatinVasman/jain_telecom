@@ -218,7 +218,7 @@ export const PromoBanner: React.FC = () => {
           className="promo-banner"
           role="region"
           aria-roledescription="carousel"
-          aria-label="Jain Solutions Featured Services & Equipment"
+          aria-label="Jain Telecom Featured Services & Equipment"
           tabIndex={0}
           onKeyDown={handleKeyDown}
           onMouseEnter={() => setIsPaused(true)}
@@ -253,7 +253,7 @@ export const PromoBanner: React.FC = () => {
                   >
                     <Image
                       src={slide.image}
-                      alt="Jain Solutions enterprise telecom, CCTV cameras, switches, and networking equipment"
+                      alt="Jain Telecom enterprise telecom, CCTV cameras, switches, and networking equipment"
                       className="hero-slide-bg"
                       width={1400}
                       height={500}

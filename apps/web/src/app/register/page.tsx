@@ -3,9 +3,10 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { EyeIcon } from '../../components/EyeIcon';
+import { AvatarPicker } from '../../components/AvatarPicker';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '../../context/auth-context';
-import { RoleType } from '@rental-platform/types';
+import { INDIAN_MOBILE_ERROR, RoleType, normalizeIndianMobile } from '@rental-platform/types';
 import { envConfig } from '../../lib/config';
 
 interface AccountTypeOption {
@@ -17,7 +18,9 @@ interface AccountTypeOption {
   approvalNote: string;
 }
 
-// Only customers can sign up until the other portals are enabled
+const ADMIN_APPROVAL_NOTE =
+  'After you verify your email, an administrator reviews your account. We will email you as soon as it is approved.';
+
 const ACCOUNT_TYPES: AccountTypeOption[] = [
   {
     type: RoleType.CUSTOMER,
@@ -25,7 +28,39 @@ const ACCOUNT_TYPES: AccountTypeOption[] = [
     badge: 'Renters',
     icon: '🛒',
     description: 'Browse, discover, and rent power, electronics, camera, vehicle, and tool equipment.',
-    approvalNote: 'Instant activation upon email verification.',
+    approvalNote: 'Your account is active as soon as you verify your email address.',
+  },
+  {
+    type: RoleType.PRODUCT_OWNER,
+    title: 'Product Owner',
+    badge: 'Suppliers',
+    icon: '📦',
+    description: 'List your commercial or industrial equipment, manage rental bookings, and earn revenue.',
+    approvalNote: ADMIN_APPROVAL_NOTE,
+  },
+  {
+    type: RoleType.PARTNER,
+    title: 'Commercial Partner',
+    badge: 'Affiliates',
+    icon: '🤝',
+    description: 'Refer corporate customers, introduce inventory owners, and track referral commissions.',
+    approvalNote: ADMIN_APPROVAL_NOTE,
+  },
+  {
+    type: RoleType.FREELANCER,
+    title: 'Field Technician',
+    badge: 'Operators',
+    icon: '🔧',
+    description: 'Provide equipment installation, pickup & drop dispatches, and return inspection services.',
+    approvalNote: ADMIN_APPROVAL_NOTE,
+  },
+  {
+    type: RoleType.JOB_SEEKER,
+    title: 'Job Seeker',
+    badge: 'Careers',
+    icon: '💼',
+    description: 'Apply for platform positions, submit your resume, and track job applications.',
+    approvalNote: ADMIN_APPROVAL_NOTE,
   },
 ];
 
@@ -51,6 +86,7 @@ export default function RegisterPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
+  const [avatar, setAvatar] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -101,6 +137,15 @@ export default function RegisterPage() {
       setErrorMessage('Email address is required.');
       return;
     }
+    if (!phone.trim()) {
+      setErrorMessage('Mobile number is required.');
+      return;
+    }
+    const mobile = normalizeIndianMobile(phone);
+    if (!mobile) {
+      setErrorMessage(INDIAN_MOBILE_ERROR);
+      return;
+    }
     if (!hasMinLength || !hasUpper || !hasLower || !hasNumber) {
       setErrorMessage(
         'Password must be at least 8 characters and include uppercase, lowercase, and numeric characters.',
@@ -122,11 +167,12 @@ export default function RegisterPage() {
       const { emailSent } = await register({
         name: name.trim(),
         email: email.trim().toLowerCase(),
-        phone: phone.trim() || undefined,
+        phone: mobile,
         password,
         confirmPassword,
         role: selectedRole,
         termsAccepted,
+        avatar: avatar ?? undefined,
       });
 
       router.push(
@@ -295,7 +341,7 @@ export default function RegisterPage() {
         <span style={{ fontSize: '1.25rem' }}>ℹ️</span>
         <div>
           <strong>Account Activation Policy: </strong>
-          <span>{currentOption?.approvalNote || 'Instant activation upon email verification.'}</span>
+          <span>{currentOption?.approvalNote}</span>
         </div>
       </div>
 
@@ -415,6 +461,16 @@ export default function RegisterPage() {
         </>)}
 
         <form onSubmit={handleSubmit} noValidate>
+          {/* Profile picture (optional) */}
+          <div style={{ marginBottom: '1.5rem' }}>
+            <AvatarPicker
+              name={name}
+              value={avatar}
+              onChange={setAvatar}
+              disabled={loading}
+            />
+          </div>
+
           {/* Name */}
           <div style={{ marginBottom: '1.25rem' }}>
             <label
@@ -481,7 +537,7 @@ export default function RegisterPage() {
             />
           </div>
 
-          {/* Phone (Optional or role-specific) */}
+          {/* Mobile number (required) */}
           <div style={{ marginBottom: '1.25rem' }}>
             <label
               htmlFor="reg-phone"
@@ -493,18 +549,19 @@ export default function RegisterPage() {
                 marginBottom: '0.35rem',
               }}
             >
-              Phone Number{' '}
-              <span style={{ fontWeight: 400, color: 'var(--text-muted)' }}>
-                {selectedRole === RoleType.CUSTOMER ? '(Optional)' : '(Recommended for verification)'}
-              </span>
+              Mobile Number *
             </label>
             <input
               id="reg-phone"
               type="tel"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              placeholder="+91 98765 43210"
+              placeholder="98765 43210"
+              required
+              inputMode="tel"
               autoComplete="tel"
+              maxLength={17}
+              aria-describedby="reg-phone-hint"
               style={{
                 width: '100%',
                 padding: '0.75rem 1rem',
@@ -514,6 +571,12 @@ export default function RegisterPage() {
                 outline: 'none',
               }}
             />
+            <span
+              id="reg-phone-hint"
+              style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.3rem' }}
+            >
+              10-digit Indian mobile number. +91 is optional.
+            </span>
           </div>
 
           {/* Password */}

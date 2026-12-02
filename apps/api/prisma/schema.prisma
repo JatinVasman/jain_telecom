@@ -54,23 +54,30 @@ enum ApprovalStatus {
 }
 
 model User {
-  id               String                 @id @default(uuid())
-  email            String                 @unique
-  phone            String?
-  name             String
-  passwordHash     String?                @map("password_hash")
-  status           AccountStatus          @default(PENDING_VERIFICATION)
-  emailVerifiedAt  DateTime?              @map("email_verified_at")
-  phoneVerifiedAt  DateTime?              @map("phone_verified_at")
-  createdAt        DateTime               @default(now()) @map("created_at")
-  updatedAt        DateTime               @updatedAt @map("updated_at")
+  id              String        @id @default(uuid())
+  email           String        @unique
+  phone           String?
+  name            String
+  passwordHash    String?       @map("password_hash")
+  status          AccountStatus @default(PENDING_VERIFICATION)
+  emailVerifiedAt DateTime?     @map("email_verified_at")
+  phoneVerifiedAt DateTime?     @map("phone_verified_at")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
 
-  roles            UserRole[]
-  sessions         Session[]
-  oauthAccounts    OAuthAccount[]
-  emailTokens      EmailVerificationToken[]
-  passwordTokens   PasswordResetToken[]
-  auditLogs        AuthAuditLog[]
+  roles          UserRole[]
+  sessions       Session[]
+  oauthAccounts  OAuthAccount[]
+  emailTokens    EmailVerificationToken[]
+  passwordTokens PasswordResetToken[]
+  auditLogs      AuthAuditLog[]
+
+  addresses        CustomerAddress[]
+  listings         ProductListing[]
+  referrals        PartnerReferral[]
+  technicianTasks  TechnicianTask[]
+  jobSeekerProfile JobSeekerProfile?
+  avatar           UserAvatar?
 
   @@index([email])
   @@index([status])
@@ -78,12 +85,12 @@ model User {
 }
 
 model Role {
-  id          String     @id @default(uuid())
-  name        RoleType   @unique
+  id          String   @id @default(uuid())
+  name        RoleType @unique
   description String?
-  createdAt   DateTime   @default(now()) @map("created_at")
+  createdAt   DateTime @default(now()) @map("created_at")
 
-  users       UserRole[]
+  users UserRole[]
 
   @@map("roles")
 }
@@ -97,8 +104,8 @@ model UserRole {
   approvedAt     DateTime?      @map("approved_at")
   approvedBy     String?        @map("approved_by")
 
-  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  role           Role           @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
 
   @@unique([userId, roleId])
   @@index([userId])
@@ -108,17 +115,17 @@ model UserRole {
 }
 
 model Session {
-  id         String    @id @default(uuid())
-  userId     String    @map("user_id")
-  tokenHash  String    @unique @map("token_hash")
-  userAgent  String?   @map("user_agent")
-  ipAddress  String?   @map("ip_address")
-  expiresAt  DateTime  @map("expires_at")
-  revokedAt  DateTime? @map("revoked_at")
-  createdAt  DateTime  @default(now()) @map("created_at")
-  updatedAt  DateTime  @updatedAt @map("updated_at")
+  id        String    @id @default(uuid())
+  userId    String    @map("user_id")
+  tokenHash String    @unique @map("token_hash")
+  userAgent String?   @map("user_agent")
+  ipAddress String?   @map("ip_address")
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
 
-  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([tokenHash])
@@ -134,7 +141,7 @@ model EmailVerificationToken {
   usedAt    DateTime? @map("used_at")
   createdAt DateTime  @default(now()) @map("created_at")
 
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([tokenHash])
@@ -149,7 +156,7 @@ model PasswordResetToken {
   usedAt    DateTime? @map("used_at")
   createdAt DateTime  @default(now()) @map("created_at")
 
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([tokenHash])
@@ -165,7 +172,7 @@ model OAuthAccount {
   createdAt         DateTime @default(now()) @map("created_at")
   updatedAt         DateTime @updatedAt @map("updated_at")
 
-  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([provider, providerAccountId])
   @@index([userId])
@@ -181,12 +188,25 @@ model AuthAuditLog {
   metadata  Json?
   createdAt DateTime @default(now()) @map("created_at")
 
-  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([userId])
   @@index([event])
   @@index([createdAt])
   @@map("auth_audit_logs")
+}
+
+/// Profile picture, kept apart from users so ordinary user queries never load image bytes.
+/// Stored as a small square image (the browser resizes it before upload).
+model UserAvatar {
+  userId    String   @id @map("user_id")
+  mimeType  String   @map("mime_type")
+  data      Bytes
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_avatars")
 }
 
 // -----------------------------------------------------------------------------
@@ -224,4 +244,190 @@ model Enquiry {
   @@index([status])
   @@index([createdAt])
   @@map("enquiries")
+}
+
+// -----------------------------------------------------------------------------
+// Portal data: what customers, product owners, partners, technicians and job
+// seekers submit from their dashboards. Each row belongs to the user who owns it.
+// -----------------------------------------------------------------------------
+
+enum AddressType {
+  HOME
+  OFFICE
+  OTHER
+}
+
+model CustomerAddress {
+  id         String      @id @default(uuid())
+  userId     String      @map("user_id")
+  type       AddressType @default(HOME)
+  label      String
+  street     String
+  city       String
+  state      String?
+  postalCode String?     @map("postal_code")
+  country    String      @default("India")
+  isDefault  Boolean     @default(false) @map("is_default")
+  createdAt  DateTime    @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("customer_addresses")
+}
+
+enum ListingStatus {
+  PENDING_APPROVAL
+  ACTIVE
+  INACTIVE
+  REJECTED
+}
+
+/// Equipment a product owner submits; it is public only after an administrator approves it
+model ProductListing {
+  id              String        @id @default(uuid())
+  ownerId         String        @map("owner_id")
+  name            String
+  category        String
+  dailyRate       Int           @map("daily_rate")
+  securityDeposit Int           @map("security_deposit")
+  minDurationDays Int           @map("min_duration_days")
+  maxDurationDays Int           @map("max_duration_days")
+  totalQuantity   Int           @map("total_quantity")
+  location        String
+  images          String[]
+  status          ListingStatus @default(PENDING_APPROVAL)
+  rejectionReason String?       @map("rejection_reason")
+  reviewedBy      String?       @map("reviewed_by")
+  reviewedAt      DateTime?     @map("reviewed_at")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId])
+  @@index([status])
+  @@map("product_listings")
+}
+
+enum ReferralStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  CONTACTED
+  APPROVED
+  CONVERTED
+  REJECTED
+}
+
+enum ReferralType {
+  CUSTOMER
+  PRODUCT_OWNER
+  BUSINESS_LEAD
+}
+
+enum PayoutStatus {
+  UNPAID
+  PROCESSING
+  PAID
+}
+
+/// A lead a commercial partner submits; administrators review it and set the commission
+model PartnerReferral {
+  id               String         @id @default(uuid())
+  referenceCode    String         @unique @map("reference_code")
+  partnerId        String         @map("partner_id")
+  name             String
+  company          String?
+  contactEmail     String         @map("contact_email")
+  contactPhone     String         @map("contact_phone")
+  location         String
+  referralType     ReferralType   @map("referral_type")
+  description      String
+  status           ReferralStatus @default(SUBMITTED)
+  commissionAmount Int            @default(0) @map("commission_amount")
+  payoutStatus     PayoutStatus   @default(UNPAID) @map("payout_status")
+  adminNotes       String?        @map("admin_notes")
+  createdAt        DateTime       @default(now()) @map("created_at")
+  updatedAt        DateTime       @updatedAt @map("updated_at")
+
+  partner User @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+
+  @@index([partnerId])
+  @@index([status])
+  @@map("partner_referrals")
+}
+
+enum TaskType {
+  INSTALLATION
+  DELIVERY
+  PICKUP
+  RETURN_INSPECTION
+  MAINTENANCE
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum TaskStatus {
+  ASSIGNED
+  ACCEPTED
+  IN_PROGRESS
+  ON_HOLD
+  COMPLETED
+  CANCELLED
+}
+
+/// Field work an administrator creates and assigns to an approved technician
+model TechnicianTask {
+  id              String       @id @default(uuid())
+  referenceCode   String       @unique @map("reference_code")
+  technicianId    String?      @map("technician_id")
+  taskType        TaskType     @map("task_type")
+  priority        TaskPriority @default(MEDIUM)
+  customerName    String       @map("customer_name")
+  customerPhone   String       @map("customer_phone")
+  customerAddress String       @map("customer_address")
+  productName     String       @map("product_name")
+  productSerial   String?      @map("product_serial")
+  scheduledAt     DateTime     @map("scheduled_at")
+  instructions    String
+  status          TaskStatus   @default(ASSIGNED)
+  serviceNotes    String?      @map("service_notes")
+  damageReported  Boolean      @default(false) @map("damage_reported")
+  damageNotes     String?      @map("damage_notes")
+  beforeImages    String[]     @map("before_images")
+  afterImages     String[]     @map("after_images")
+  createdBy       String?      @map("created_by")
+  completedAt     DateTime?    @map("completed_at")
+  createdAt       DateTime     @default(now()) @map("created_at")
+  updatedAt       DateTime     @updatedAt @map("updated_at")
+
+  technician User? @relation(fields: [technicianId], references: [id], onDelete: SetNull)
+
+  @@index([technicianId])
+  @@index([status])
+  @@index([scheduledAt])
+  @@map("technician_tasks")
+}
+
+/// A job seeker's resume details, one per account
+model JobSeekerProfile {
+  id                String   @id @default(uuid())
+  userId            String   @unique @map("user_id")
+  headline          String?
+  yearsOfExperience Int?     @map("years_of_experience")
+  skills            String[]
+  resumeFilename    String?  @map("resume_filename")
+  resumeFileUrl     String?  @map("resume_file_url")
+  portfolioUrl      String?  @map("portfolio_url")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("job_seeker_profiles")
 }

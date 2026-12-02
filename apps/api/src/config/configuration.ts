@@ -57,7 +57,7 @@ export default (): AppConfig => ({
   webUrl: process.env.WEB_URL || 'http://localhost:3000',
   trustProxy: resolveTrustProxy(),
   admin: {
-    email: (process.env.ADMIN_EMAIL || 'admin@jainsolutions.com').trim().toLowerCase(),
+    email: (process.env.ADMIN_EMAIL || 'admin@jaintelecom.com').trim().toLowerCase(),
     password: process.env.ADMIN_PASSWORD || undefined,
   },
   cors: {
@@ -76,7 +76,7 @@ export default (): AppConfig => ({
   email: {
     provider: process.env.EMAIL_PROVIDER || 'console',
     fromEmail: process.env.EMAIL_FROM || undefined,
-    fromName: process.env.EMAIL_FROM_NAME || 'Jain Solutions Marketplace',
+    fromName: process.env.EMAIL_FROM_NAME || 'Jain Telecom Marketplace',
     resendApiKey: process.env.RESEND_API_KEY || undefined,
     enquiryNotifyEmail: process.env.ENQUIRY_NOTIFY_EMAIL || undefined,
   },

@@ -51,6 +51,7 @@ describe('AuthService (Unit & Integration)', () => {
         password: 'Password123!',
         confirmPassword: 'Password123!',
         role: RoleType.CUSTOMER,
+        phone: '+919876543210',
         termsAccepted: true,
       });
 
@@ -66,6 +67,7 @@ describe('AuthService (Unit & Integration)', () => {
         password: 'SuperSecret123!',
         confirmPassword: 'SuperSecret123!',
         role: RoleType.CUSTOMER,
+        phone: '+919876543210',
         termsAccepted: true,
       });
 
@@ -83,6 +85,7 @@ describe('AuthService (Unit & Integration)', () => {
         password: 'Password123!',
         confirmPassword: 'Password123!',
         role: RoleType.CUSTOMER,
+        phone: '+919876543210',
         termsAccepted: true,
       });
 
@@ -93,6 +96,7 @@ describe('AuthService (Unit & Integration)', () => {
           password: 'Password123!',
           confirmPassword: 'Password123!',
           role: RoleType.CUSTOMER,
+          phone: '+919876543210',
           termsAccepted: true,
         }),
       ).rejects.toThrow(ConflictException);
@@ -106,6 +110,7 @@ describe('AuthService (Unit & Integration)', () => {
           password: 'Password123!',
           confirmPassword: 'DifferentPassword123!',
           role: RoleType.CUSTOMER,
+          phone: '+919876543210',
           termsAccepted: true,
         }),
       ).rejects.toThrow(BadRequestException);
@@ -120,6 +125,7 @@ describe('AuthService (Unit & Integration)', () => {
         password: 'Password123!',
         confirmPassword: 'Password123!',
         role: RoleType.CUSTOMER,
+        phone: '+919876543210',
         termsAccepted: true,
       });
 
@@ -164,6 +170,7 @@ describe('AuthService (Unit & Integration)', () => {
         password: 'CorrectPassword123!',
         confirmPassword: 'CorrectPassword123!',
         role: RoleType.CUSTOMER,
+        phone: '+919876543210',
         termsAccepted: true,
       });
 
@@ -225,6 +232,7 @@ describe('AuthService (Unit & Integration)', () => {
         password: 'OldPassword123!',
         confirmPassword: 'OldPassword123!',
         role: RoleType.CUSTOMER,
+        phone: '+919876543210',
         termsAccepted: true,
       });
 

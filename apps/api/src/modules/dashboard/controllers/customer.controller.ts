@@ -1,61 +1,46 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Body,
-  Param,
-  Query,
-  UseGuards,
-  HttpCode,
-  HttpStatus,
-} from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '../../auth/guards/auth.guard';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
-import { DashboardService } from '../dashboard.service';
+import { PortalService } from '../portal.service';
 import { AuthUser } from '@rental-platform/types';
-import { AddAddressDto, ReportIssueDto, RequestExtensionDto } from '../dto/dashboard.dto';
+import { AddAddressDto } from '../dto/dashboard.dto';
 
 @Controller('customer')
 @UseGuards(AuthGuard)
 export class CustomerDashboardController {
-  constructor(private readonly dashboardService: DashboardService) {}
+  constructor(private readonly portalService: PortalService) {}
 
   @Get('dashboard')
   async getDashboard(@CurrentUser() user: AuthUser) {
-    return this.dashboardService.getCustomerDashboard(user.id);
+    return this.portalService.getCustomerDashboard(user.id);
   }
 
   @Get('rentals')
-  async getRentals(@Query('status') status?: string) {
-    return this.dashboardService.getCustomerRentals(status);
+  async getRentals() {
+    return this.portalService.getCustomerRentals();
   }
 
   @Get('addresses')
   async getAddresses(@CurrentUser() user: AuthUser) {
-    return this.dashboardService.getCustomerAddresses(user.id);
+    return this.portalService.getCustomerAddresses(user.id);
   }
 
   @Post('addresses')
   @HttpCode(HttpStatus.CREATED)
   async addAddress(@CurrentUser() user: AuthUser, @Body() body: AddAddressDto) {
-    return this.dashboardService.addCustomerAddress(user.id, body);
+    return this.portalService.addCustomerAddress(user.id, body);
   }
 
+  // There is no checkout yet, so no customer has a rental to extend or report on
   @Post('rentals/:id/extension')
   @HttpCode(HttpStatus.OK)
-  async requestExtension(
-    @Param('id') rentalId: string,
-    @Body() body: RequestExtensionDto,
-  ) {
-    return this.dashboardService.requestRentalExtension(rentalId, body.days);
+  async requestExtension() {
+    return this.portalService.rentalNotFound();
   }
 
   @Post('rentals/:id/issue')
   @HttpCode(HttpStatus.OK)
-  async reportIssue(
-    @Param('id') rentalId: string,
-    @Body() body: ReportIssueDto,
-  ) {
-    return this.dashboardService.reportRentalIssue(rentalId, body.issue);
+  async reportIssue() {
+    return this.portalService.rentalNotFound();
   }
 }

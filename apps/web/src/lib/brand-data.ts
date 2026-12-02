@@ -1,5 +1,5 @@
 /**
- * Jain Solutions — Structured Company & Manufacturer Database
+ * Jain Telecom — Structured Company & Manufacturer Database
  * Defines verified companies and equipment manufacturers across all categories,
  * direct official website links, verified product URLs, and category associations.
  */

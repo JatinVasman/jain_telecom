@@ -10,7 +10,7 @@ export const Footer: React.FC = () => {
       <div className="footer-inner">
         <div className="footer-grid">
           <div className="footer-brand">
-            <h4>Jain Solutions</h4>
+            <h4>Jain Telecom</h4>
             <p>
               The multi-category rental marketplace for high-performance equipment, fleet,
               machinery, and tools.
@@ -77,7 +77,7 @@ export const Footer: React.FC = () => {
         </div>
 
         <div className="footer-bottom">
-          <p>&copy; {new Date().getFullYear()} Jain Solutions. All rights reserved.</p>
+          <p>&copy; {new Date().getFullYear()} Jain Telecom. All rights reserved.</p>
           <div className="footer-legal-links">
             <Link href="/privacy">Privacy</Link>
             <Link href="/terms">Terms</Link>

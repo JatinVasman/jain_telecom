@@ -10,6 +10,7 @@ import {
   DashboardNavGroup,
 } from '../../components/dashboard/DashboardLayout';
 import { DashboardStatCard } from '../../components/dashboard/DashboardStatCard';
+import { PendingApprovalNotice } from '../../components/PendingApprovalNotice';
 import { DashboardDataTable } from '../../components/dashboard/DashboardDataTable';
 import { DashboardModal } from '../../components/dashboard/DashboardModal';
 import {
@@ -19,6 +20,9 @@ import {
   PartnerReferralItem,
   ReferralStatus,
   ReferralType,
+  INDIAN_MOBILE_ERROR,
+  formatIndianMobile,
+  normalizeIndianMobile,
 } from '@rental-platform/types';
 
 export default function CommercialPartnerDashboardPage() {
@@ -48,6 +52,8 @@ export default function CommercialPartnerDashboardPage() {
 
   const partnerRole = user?.roles?.find((r) => r.name === RoleType.PARTNER);
   const isApproved = partnerRole?.approvalStatus === ApprovalStatus.APPROVED;
+  // Until an administrator approves the account, the portal is replaced by a waiting screen
+  const hasPortalAccess = isApproved || isRoleApproved(RoleType.SUPER_ADMIN);
 
   const loadPartnerData = useCallback(async () => {
     setDataLoading(true);
@@ -72,10 +78,14 @@ export default function CommercialPartnerDashboardPage() {
       } else if (!canAccess) {
         router.replace(getRoleLandingUrl(user));
       } else {
-        loadPartnerData();
+        if (hasPortalAccess) loadPartnerData();
       }
     }
-  }, [loading, isAuthenticated, canAccess, user, router, getRoleLandingUrl, loadPartnerData]);
+  }, [loading, isAuthenticated, canAccess, user, router, getRoleLandingUrl, loadPartnerData, hasPortalAccess]);
+
+  if (!loading && isAuthenticated && canAccess && !hasPortalAccess) {
+    return <PendingApprovalNotice accountLabel="Commercial Partner" status={partnerRole?.approvalStatus} />;
+  }
 
   if (loading || dataLoading) {
     return (
@@ -105,8 +115,17 @@ export default function CommercialPartnerDashboardPage() {
       alert('Name and contact email are required.');
       return;
     }
+    const contactPhone = normalizeIndianMobile(newLead.contactPhone);
+    if (!contactPhone) {
+      alert(`Contact mobile: ${INDIAN_MOBILE_ERROR}`);
+      return;
+    }
+    if (!newLead.location.trim() || !newLead.description.trim()) {
+      alert('Please add the location and describe the requirement.');
+      return;
+    }
     try {
-      await dashboardService.submitPartnerReferral(newLead);
+      await dashboardService.submitPartnerReferral({ ...newLead, contactPhone });
       setIsSubmitLeadOpen(false);
       setNewLead({
         name: '',
@@ -344,7 +363,7 @@ export default function CommercialPartnerDashboardPage() {
                 render: (r) => (
                   <div style={{ fontSize: '0.8rem' }}>
                     <div style={{ color: '#00337e' }}>{r.contactEmail}</div>
-                    <div style={{ color: '#64748b' }}>{r.contactPhone} • {r.location}</div>
+                    <div style={{ color: '#64748b' }}>{formatIndianMobile(r.contactPhone)} • {r.location}</div>
                   </div>
                 ),
               },
@@ -511,13 +530,16 @@ export default function CommercialPartnerDashboardPage() {
               </div>
               <div>
                 <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>
-                  Contact Phone
+                  Contact Mobile *
                 </label>
                 <input
                   type="tel"
+                  required
+                  inputMode="tel"
+                  maxLength={17}
                   value={newLead.contactPhone}
                   onChange={(e) => setNewLead({ ...newLead, contactPhone: e.target.value })}
-                  placeholder="+91 98000 11223"
+                  placeholder="98765 43210"
                   style={{ width: '100%', padding: '0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1' }}
                 />
               </div>

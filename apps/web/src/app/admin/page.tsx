@@ -11,6 +11,12 @@ import {
 } from '../../components/dashboard/DashboardLayout';
 import { DashboardStatCard } from '../../components/dashboard/DashboardStatCard';
 import { EnquiriesPanel } from '../../components/dashboard/EnquiriesPanel';
+import { UserAvatar } from '../../components/UserAvatar';
+import { ListingsPanel } from '../../components/dashboard/admin/ListingsPanel';
+import { ReferralsPanel, ReferralChanges } from '../../components/dashboard/admin/ReferralsPanel';
+import { TasksPanel, NewTask, TaskChanges } from '../../components/dashboard/admin/TasksPanel';
+import { JobSeekersPanel } from '../../components/dashboard/admin/JobSeekersPanel';
+import { formatRupees } from '../../components/dashboard/admin/portal-ui';
 import {
   RoleType,
   ApprovalStatus,
@@ -19,6 +25,12 @@ import {
   AdminAuditLogItem,
   EnquiryItem,
   EnquiryStatus,
+  AdminPortalSummary,
+  AdminListingItem,
+  AdminReferralItem,
+  AdminTaskItem,
+  AdminTechnicianOption,
+  AdminJobSeekerItem,
 } from '@rental-platform/types';
 
 export default function SimpleAdminPortalPage() {
@@ -35,6 +47,12 @@ export default function SimpleAdminPortalPage() {
   const [users, setUsers] = useState<AdminUserListItem[]>([]);
   const [auditLogs, setAuditLogs] = useState<AdminAuditLogItem[]>([]);
   const [enquiries, setEnquiries] = useState<EnquiryItem[]>([]);
+  const [summary, setSummary] = useState<AdminPortalSummary | null>(null);
+  const [listings, setListings] = useState<AdminListingItem[]>([]);
+  const [referrals, setReferrals] = useState<AdminReferralItem[]>([]);
+  const [tasks, setTasks] = useState<AdminTaskItem[]>([]);
+  const [technicians, setTechnicians] = useState<AdminTechnicianOption[]>([]);
+  const [jobSeekers, setJobSeekers] = useState<AdminJobSeekerItem[]>([]);
 
   // Check admin authorization
   const adminRoles = [
@@ -51,19 +69,47 @@ export default function SimpleAdminPortalPage() {
     (r) => adminRoles.includes(r.name) && r.approvalStatus === ApprovalStatus.APPROVED,
   );
 
+  // Every admin role can view; changes need the role that owns the area (the API enforces this too)
+  const hasAnyRole = (...roles: RoleType[]) =>
+    !!user?.roles?.some((r) => roles.includes(r.name) && r.approvalStatus === ApprovalStatus.APPROVED);
+  const isManager = hasAnyRole(RoleType.SUPER_ADMIN, RoleType.ADMIN, RoleType.OPERATIONS);
+  const canReviewListings = isManager || hasAnyRole(RoleType.CATALOGUE_MANAGER);
+  const canEditReferrals = isManager || hasAnyRole(RoleType.FINANCE);
+
   const loadData = useCallback(async () => {
     setDataLoading(true);
     try {
-      const [usersData, logsData, enquiriesData] =
-        await Promise.all([
-          dashboardService.getAdminUsers(),
-          dashboardService.getAdminAuditLogs(),
-          dashboardService.getAdminEnquiries(),
-        ]);
+      const [
+        usersData,
+        logsData,
+        enquiriesData,
+        summaryData,
+        listingsData,
+        referralsData,
+        tasksData,
+        techniciansData,
+        jobSeekersData,
+      ] = await Promise.all([
+        dashboardService.getAdminUsers(),
+        dashboardService.getAdminAuditLogs(),
+        dashboardService.getAdminEnquiries(),
+        dashboardService.getAdminPortalSummary(),
+        dashboardService.getAdminListings(),
+        dashboardService.getAdminReferrals(),
+        dashboardService.getAdminTasks(),
+        dashboardService.getAdminTechnicians(),
+        dashboardService.getAdminJobSeekers(),
+      ]);
 
       setUsers(usersData || []);
       setAuditLogs(logsData || []);
       setEnquiries(enquiriesData || []);
+      setSummary(summaryData);
+      setListings(listingsData || []);
+      setReferrals(referralsData || []);
+      setTasks(tasksData || []);
+      setTechnicians(techniciansData || []);
+      setJobSeekers(jobSeekersData || []);
     } catch (err) {
       console.error('Failed to load admin dashboard data:', err);
       alert('Some data could not be loaded. Please refresh and try again.');
@@ -117,6 +163,65 @@ export default function SimpleAdminPortalPage() {
     }
   };
 
+  const refreshSummary = async () => {
+    try {
+      setSummary(await dashboardService.getAdminPortalSummary());
+    } catch {
+      // The figures refresh on the next full load
+    }
+  };
+
+  const handleReviewListing = async (id: string, approved: boolean, reason?: string) => {
+    try {
+      const updated = await dashboardService.reviewListing(id, approved, reason);
+      setListings((prev) => prev.map((l) => (l.id === id ? updated : l)));
+      showFeedback(`${updated.name} ${approved ? 'approved' : 'rejected'}.`);
+      await refreshSummary();
+    } catch (err: any) {
+      alert(err?.message || 'Failed to review listing');
+      throw err;
+    }
+  };
+
+  const handleSaveReferral = async (id: string, changes: ReferralChanges) => {
+    try {
+      const updated = await dashboardService.updateReferral(id, changes);
+      setReferrals((prev) => prev.map((r) => (r.id === id ? updated : r)));
+      showFeedback(`${updated.referenceId} saved.`);
+      await refreshSummary();
+    } catch (err: any) {
+      alert(err?.message || 'Failed to update referral');
+    }
+  };
+
+  const handleCreateTask = async (task: NewTask) => {
+    const created = await dashboardService.createTask(task);
+    setTasks((prev) => [created, ...prev]);
+    showFeedback(`Task ${created.taskId} created.`);
+    await refreshSummary();
+  };
+
+  const handleUpdateTask = async (id: string, changes: TaskChanges) => {
+    try {
+      const updated = await dashboardService.updateTask(id, changes);
+      setTasks((prev) => prev.map((t) => (t.id === id ? updated : t)));
+      showFeedback(`Task ${updated.taskId} updated.`);
+      await refreshSummary();
+    } catch (err: any) {
+      alert(err?.message || 'Failed to update task');
+    }
+  };
+
+  const handleApproveJobSeeker = async (userId: string, name: string) => {
+    try {
+      await dashboardService.approveUserRole(userId, RoleType.JOB_SEEKER, ApprovalStatus.APPROVED);
+      showFeedback(`Approved ${name} as a job seeker.`);
+      await loadData();
+    } catch (err: any) {
+      alert(err?.message || 'Failed to approve candidate');
+    }
+  };
+
   // 1-Click Role Approval
   const handleApproveRole = async (userId: string, roleName: RoleType, userName: string) => {
     try {
@@ -125,6 +230,19 @@ export default function SimpleAdminPortalPage() {
       await loadData();
     } catch (err: any) {
       alert(err?.message || 'Failed to approve role');
+    }
+  };
+
+  const handleRejectRole = async (userId: string, roleName: RoleType, userName: string) => {
+    if (!window.confirm(`Reject the ${roleName.replace(/_/g, ' ').toLowerCase()} account of ${userName}? They will be told by email.`)) {
+      return;
+    }
+    try {
+      await dashboardService.approveUserRole(userId, roleName, ApprovalStatus.REJECTED);
+      showFeedback(`Rejected role "${roleName}" for ${userName}.`);
+      await loadData();
+    } catch (err: any) {
+      alert(err?.message || 'Failed to reject role');
     }
   };
 
@@ -164,6 +282,35 @@ export default function SimpleAdminPortalPage() {
           badge: enquiries.filter((e) => e.status === 'NEW').length || undefined,
         },
         { id: 'users', label: 'Users & Accounts', icon: '👥', badge: users.length },
+      ],
+    },
+    {
+      title: 'PORTALS',
+      items: [
+        {
+          id: 'listings',
+          label: 'Product Listings',
+          icon: '📦',
+          badge: summary?.pendingListings || undefined,
+        },
+        {
+          id: 'referrals',
+          label: 'Partner Referrals',
+          icon: '🤝',
+          badge: summary?.openReferrals || undefined,
+        },
+        {
+          id: 'tasks',
+          label: 'Field Tasks',
+          icon: '🔧',
+          badge: summary?.unassignedTasks || undefined,
+        },
+        {
+          id: 'job-seekers',
+          label: 'Job Seekers',
+          icon: '💼',
+          badge: jobSeekers.filter((j) => j.approvalStatus === ApprovalStatus.PENDING_REVIEW).length || undefined,
+        },
       ],
     },
     {
@@ -305,7 +452,7 @@ export default function SimpleAdminPortalPage() {
                   Administrator
                 </span>
                 <h1 style={{ fontSize: '1.75rem', fontWeight: 800, margin: '0 0 0.35rem', letterSpacing: '-0.02em' }}>
-                  Jain Solutions — Admin Portal
+                  Jain Telecom — Admin Portal
                 </h1>
                 <p style={{ margin: 0, opacity: 0.85, fontSize: '0.95rem' }}>
                   Welcome back, {user?.name || 'Administrator'}. Here are your latest accounts and enquiries.
@@ -356,6 +503,27 @@ export default function SimpleAdminPortalPage() {
               icon="⏳"
               accentColor="#d97706"
             />
+            <DashboardStatCard
+              title="Listings to Review"
+              value={summary?.pendingListings ?? 0}
+              subtitle={`${summary?.activeListings ?? 0} approved and active`}
+              icon="📦"
+              accentColor="#7c3aed"
+            />
+            <DashboardStatCard
+              title="Open Referrals"
+              value={summary?.openReferrals ?? 0}
+              subtitle={`${formatRupees(summary?.unpaidCommission ?? 0)} commission to pay`}
+              icon="🤝"
+              accentColor="#0891b2"
+            />
+            <DashboardStatCard
+              title="Open Field Tasks"
+              value={summary?.openTasks ?? 0}
+              subtitle={`${summary?.unassignedTasks ?? 0} not assigned yet`}
+              icon="🔧"
+              accentColor="#15803d"
+            />
           </div>
 
           {/* Direct Navigation Cards */}
@@ -390,6 +558,28 @@ export default function SimpleAdminPortalPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {activeTab === 'listings' && (
+        <ListingsPanel listings={listings} canReview={canReviewListings} onReview={handleReviewListing} />
+      )}
+
+      {activeTab === 'referrals' && (
+        <ReferralsPanel referrals={referrals} canEdit={canEditReferrals} onSave={handleSaveReferral} />
+      )}
+
+      {activeTab === 'tasks' && (
+        <TasksPanel
+          tasks={tasks}
+          technicians={technicians}
+          canManage={isManager}
+          onCreate={handleCreateTask}
+          onUpdate={handleUpdateTask}
+        />
+      )}
+
+      {activeTab === 'job-seekers' && (
+        <JobSeekersPanel jobSeekers={jobSeekers} canApprove={isManager} onApprove={handleApproveJobSeeker} />
       )}
 
       {/* 2. USERS TAB */}
@@ -462,6 +652,7 @@ export default function SimpleAdminPortalPage() {
                 <option value="PRODUCT_OWNER">Equipment Owners</option>
                 <option value="PARTNER">Commercial Partners</option>
                 <option value="FREELANCER">Field Technicians</option>
+                <option value="JOB_SEEKER">Job Seekers</option>
                 <option value="SUPER_ADMIN">Administrators</option>
               </select>
             </div>
@@ -499,22 +690,12 @@ export default function SimpleAdminPortalPage() {
                         {/* User Profile */}
                         <td style={{ padding: '0.85rem 1rem' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                            <div
-                              style={{
-                                width: '36px',
-                                height: '36px',
-                                borderRadius: '50%',
-                                background: '#00337e',
-                                color: '#ffffff',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                fontWeight: 700,
-                                fontSize: '0.85rem',
-                              }}
-                            >
-                              {(u.name || u.email).substring(0, 2).toUpperCase()}
-                            </div>
+                            <UserAvatar
+                              name={u.name || u.email}
+                              version={u.avatarVersion}
+                              owner={{ userId: u.id }}
+                              size={36}
+                            />
                             <div>
                               <div style={{ fontWeight: 700, color: '#001533' }}>{u.name || 'Registered User'}</div>
                               <div style={{ color: '#64748b', fontSize: '0.8rem' }}>{u.email}</div>
@@ -549,11 +730,25 @@ export default function SimpleAdminPortalPage() {
                               borderRadius: '4px',
                               fontSize: '0.75rem',
                               fontWeight: 700,
-                              background: isPendingApproval ? '#fef3c7' : '#dcfce7',
-                              color: isPendingApproval ? '#92400e' : '#166534',
+                              background: isPendingApproval
+                                ? '#fef3c7'
+                                : approvalStatus === ApprovalStatus.APPROVED
+                                  ? '#dcfce7'
+                                  : '#fee2e2',
+                              color: isPendingApproval
+                                ? '#92400e'
+                                : approvalStatus === ApprovalStatus.APPROVED
+                                  ? '#166534'
+                                  : '#991b1b',
                             }}
                           >
-                            {isPendingApproval ? 'Needs Approval' : 'Approved'}
+                            {isPendingApproval
+                              ? 'Needs Approval'
+                              : approvalStatus === ApprovalStatus.APPROVED
+                                ? 'Approved'
+                                : approvalStatus === ApprovalStatus.REJECTED
+                                  ? 'Rejected'
+                                  : 'Suspended'}
                           </span>
                         </td>
 
@@ -594,6 +789,24 @@ export default function SimpleAdminPortalPage() {
                                 }}
                               >
                                 ✓ Approve Role
+                              </button>
+                            )}
+                            {isPendingApproval && (
+                              <button
+                                type="button"
+                                onClick={() => handleRejectRole(u.id, primaryRole as RoleType, u.name || u.email)}
+                                style={{
+                                  background: '#ffffff',
+                                  color: '#b91c1c',
+                                  border: '1px solid #fca5a5',
+                                  borderRadius: '6px',
+                                  padding: '0.35rem 0.65rem',
+                                  fontSize: '0.75rem',
+                                  fontWeight: 700,
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                Reject
                               </button>
                             )}
                             <button

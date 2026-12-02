@@ -6,7 +6,7 @@ function createService(email: Record<string, unknown>) {
     new ConfigService({
       nodeEnv: 'test',
       webUrl: 'https://shop.example.com',
-      email: { fromEmail: 'shop@example.com', fromName: 'Jain Solutions', ...email },
+      email: { fromEmail: 'shop@example.com', fromName: 'Jain Telecom', ...email },
     }),
   );
 }
@@ -51,7 +51,7 @@ describe('EmailService over Resend', () => {
     expect(request.authorization).toBe('Bearer re_test');
     expect(request.signal).toBeInstanceOf(AbortSignal);
     expect(request.body).toMatchObject({
-      from: 'Jain Solutions <shop@example.com>',
+      from: 'Jain Telecom <shop@example.com>',
       to: 'a@example.com',
     });
     expect(request.body.text).toContain('https://shop.example.com/verify-email?token=tok123');

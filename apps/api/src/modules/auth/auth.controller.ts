@@ -2,7 +2,9 @@ import {
   Controller,
   Post,
   Get,
+  Put,
   Delete,
+  NotFoundException,
   Body,
   Req,
   Res,
@@ -27,6 +29,8 @@ import { ResendVerificationDto } from './dto/resend-verification.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { AvatarDto } from './dto/avatar.dto';
+import { sendAvatar } from './send-avatar';
 import { RateLimit } from '../../common/rate-limit/rate-limit';
 import { AuthUser } from '@rental-platform/types';
 
@@ -171,6 +175,26 @@ export class AuthController {
   @Get('me')
   async getMe(@CurrentUser() user: AuthUser) {
     return { user };
+  }
+
+  @Get('me/avatar')
+  async getMyAvatar(@CurrentUser('id') userId: string, @Res() response: Response) {
+    const avatar = await this.authService.getAvatar(userId);
+    if (!avatar) throw new NotFoundException('No profile picture');
+    sendAvatar(response, avatar);
+  }
+
+  @Put('me/avatar')
+  @RateLimit(20, FIFTEEN_MINUTES)
+  async updateMyAvatar(@CurrentUser('id') userId: string, @Body() dto: AvatarDto) {
+    return this.authService.setAvatar(userId, dto.avatar);
+  }
+
+  @Delete('me/avatar')
+  @HttpCode(HttpStatus.OK)
+  async removeMyAvatar(@CurrentUser('id') userId: string) {
+    await this.authService.removeAvatar(userId);
+    return { message: 'Profile picture removed' };
   }
 
   @Public()

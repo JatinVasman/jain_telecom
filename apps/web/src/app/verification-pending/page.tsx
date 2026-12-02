@@ -146,9 +146,9 @@ export default function VerificationPendingPage() {
               lineHeight: 1.45,
             }}
           >
-            <strong>Note for {roleParam.replace('_', ' ')} accounts:</strong> Email verification activates your platform
-            identity. Additional business or administrative approval is reviewed independently before publishing
-            listings or receiving task dispatches.
+            <strong>Admin approval needed:</strong> after you verify your email, our team reviews your{' '}
+            {roleParam.replace(/_/g, ' ').toLowerCase()} account. You can sign in meanwhile, but your portal opens
+            only once an administrator approves it. We will email you when that happens.
           </div>
         )}
 

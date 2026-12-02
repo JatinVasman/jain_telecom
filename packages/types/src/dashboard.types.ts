@@ -330,6 +330,8 @@ export interface AdminUserListItem {
     name: RoleType;
     approvalStatus: ApprovalStatus;
   }>;
+  /** Changes whenever the profile picture changes; absent when there is none */
+  avatarVersion?: string | null;
   createdAt: string;
 }
 
@@ -357,4 +359,61 @@ export interface AdminAuditLogItem {
   userAgent?: string | null;
   metadata?: Record<string, any> | null;
   createdAt: string;
+}
+
+// =============================================================================
+// G. ADMIN VIEWS OF PORTAL DATA
+// =============================================================================
+
+export interface AdminListingItem extends OwnerProductItem {
+  ownerId: string;
+  ownerName: string;
+  ownerEmail: string;
+  ownerPhone?: string | null;
+  reviewedBy?: string | null;
+  reviewedAt?: string | null;
+}
+
+export interface AdminReferralItem extends PartnerReferralItem {
+  partnerId: string;
+  partnerName: string;
+  partnerEmail: string;
+  adminNotes?: string | null;
+}
+
+export interface AdminTaskItem extends TechnicianTaskItem {
+  technicianId?: string | null;
+  technicianName?: string | null;
+  technicianEmail?: string | null;
+  createdBy?: string | null;
+  createdAt: string;
+  completedAt?: string | null;
+}
+
+/** An approved field technician who can be given tasks */
+export interface AdminTechnicianOption {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string | null;
+}
+
+export interface AdminJobSeekerItem {
+  userId: string;
+  name: string;
+  email: string;
+  phone?: string | null;
+  approvalStatus: ApprovalStatus;
+  registeredAt: string;
+  profile: JobSeekerResumeProfile | null;
+}
+
+export interface AdminPortalSummary {
+  pendingListings: number;
+  activeListings: number;
+  openReferrals: number;
+  unpaidCommission: number;
+  openTasks: number;
+  unassignedTasks: number;
+  jobSeekers: number;
 }

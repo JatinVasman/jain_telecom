@@ -10,6 +10,7 @@ import {
   DashboardNavGroup,
 } from '../../components/dashboard/DashboardLayout';
 import { DashboardStatCard } from '../../components/dashboard/DashboardStatCard';
+import { PendingApprovalNotice } from '../../components/PendingApprovalNotice';
 import { DashboardDataTable } from '../../components/dashboard/DashboardDataTable';
 import { DashboardModal } from '../../components/dashboard/DashboardModal';
 import {
@@ -19,6 +20,7 @@ import {
   TechnicianTaskItem,
   TechnicianTaskStatus,
   TechnicianTaskType,
+  formatIndianMobile,
 } from '@rental-platform/types';
 
 export default function FieldTechnicianDashboardPage() {
@@ -43,6 +45,8 @@ export default function FieldTechnicianDashboardPage() {
 
   const technicianRole = user?.roles?.find((r) => r.name === RoleType.FREELANCER);
   const isApproved = technicianRole?.approvalStatus === ApprovalStatus.APPROVED;
+  // Until an administrator approves the account, the portal is replaced by a waiting screen
+  const hasPortalAccess = isApproved || isRoleApproved(RoleType.SUPER_ADMIN);
 
   const loadTechnicianData = useCallback(async () => {
     setDataLoading(true);
@@ -67,10 +71,14 @@ export default function FieldTechnicianDashboardPage() {
       } else if (!canAccess) {
         router.replace(getRoleLandingUrl(user));
       } else {
-        loadTechnicianData();
+        if (hasPortalAccess) loadTechnicianData();
       }
     }
-  }, [loading, isAuthenticated, canAccess, user, router, getRoleLandingUrl, loadTechnicianData]);
+  }, [loading, isAuthenticated, canAccess, user, router, getRoleLandingUrl, loadTechnicianData, hasPortalAccess]);
+
+  if (!loading && isAuthenticated && canAccess && !hasPortalAccess) {
+    return <PendingApprovalNotice accountLabel="Field Technician" status={technicianRole?.approvalStatus} />;
+  }
 
   if (loading || dataLoading) {
     return (
@@ -300,7 +308,8 @@ export default function FieldTechnicianDashboardPage() {
                       📍 {task.customerAddress}
                     </div>
                     <div style={{ color: '#475569' }}>
-                      Customer: {task.customerName} • {task.customerPhone}
+                      Customer: {task.customerName} •{' '}
+                      <a href={`tel:${task.customerPhone}`}>{formatIndianMobile(task.customerPhone)}</a>
                     </div>
                     <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.35rem' }}>
                       Scheduled: <strong>{new Date(task.scheduledAt).toLocaleString()}</strong>
@@ -371,7 +380,7 @@ export default function FieldTechnicianDashboardPage() {
                   <div>
                     <div style={{ fontWeight: 700, color: '#001533' }}>{t.customerName}</div>
                     <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{t.customerAddress}</div>
-                    <div style={{ fontSize: '0.72rem', color: '#00337e' }}>{t.customerPhone}</div>
+                    <div style={{ fontSize: '0.72rem', color: '#00337e' }}>{formatIndianMobile(t.customerPhone)}</div>
                   </div>
                 ),
               },
@@ -488,7 +497,6 @@ export default function FieldTechnicianDashboardPage() {
                 <option value={TechnicianTaskStatus.IN_PROGRESS}>IN_PROGRESS (On Site / En Route)</option>
                 <option value={TechnicianTaskStatus.ON_HOLD}>ON_HOLD (Awaiting Access / Parts)</option>
                 <option value={TechnicianTaskStatus.COMPLETED}>COMPLETED (Service Finished)</option>
-                <option value={TechnicianTaskStatus.CANCELLED}>CANCELLED</option>
               </select>
             </div>
 

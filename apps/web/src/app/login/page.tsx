@@ -147,7 +147,7 @@ export default function LoginPage() {
           Welcome Back
         </h1>
         <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem', margin: 0 }}>
-          Sign in to your unified Jain Solutions marketplace account.
+          Sign in to your unified Jain Telecom marketplace account.
         </p>
       </div>
 

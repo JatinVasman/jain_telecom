@@ -14,6 +14,8 @@ export interface RegisterPayload {
   phone?: string;
   role: RoleType;
   termsAccepted: boolean;
+  /** Optional profile picture as a resized JPEG data URL */
+  avatar?: string;
 }
 
 export interface LoginPayload {
@@ -116,6 +118,14 @@ class AuthService {
     return this.request('/sessions', {
       method: 'GET',
     });
+  }
+
+  async updateAvatar(avatar: string): Promise<{ avatarVersion: string }> {
+    return this.request('/me/avatar', { method: 'PUT', body: JSON.stringify({ avatar }) });
+  }
+
+  async removeAvatar(): Promise<{ message: string }> {
+    return this.request('/me/avatar', { method: 'DELETE' });
   }
 
   async revokeSession(id: string): Promise<{ message: string }> {

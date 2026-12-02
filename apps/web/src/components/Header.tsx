@@ -7,6 +7,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { HERO_CATEGORIES } from '../lib/mock-data';
 import { ALL_COMPANIES, getCategoryDisplayName } from '../lib/brand-data';
 import { useAuth } from '../context/auth-context';
+import { UserAvatar } from './UserAvatar';
 
 interface SearchSuggestion {
   id: string;
@@ -57,7 +58,9 @@ export const Header: React.FC = () => {
 
   useEffect(() => {
     const handleScroll = () => {
-      setIsScrolled(window.scrollY > 20);
+      // Separate enter/exit points so small scroll jitter near one value can't toggle it
+      const y = window.scrollY;
+      setIsScrolled((wasScrolled) => (wasScrolled ? y > 8 : y > 32));
     };
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
@@ -260,18 +263,18 @@ export const Header: React.FC = () => {
           <Link
             href="/"
             className="nav-center-logo"
-            aria-label="Jain Solutions Home"
+            aria-label="Jain Telecom Home"
             onClick={handleHomeClick}
           >
             <Image
               src={'/logo.png'}
-              alt="Jain Solutions Logo"
+              alt="Jain Telecom Logo"
               width={38}
               height={38}
               priority
               className="nav-logo-image"
             />
-            <span className="nav-brand-text">Jain Solutions</span>
+            <span className="nav-brand-text">Jain Telecom</span>
           </Link>
         </div>
 
@@ -456,7 +459,7 @@ export const Header: React.FC = () => {
                 style={{ fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
                 title="View your account portal"
               >
-                <span aria-hidden="true">👤</span>
+                <UserAvatar name={user?.name} version={user?.avatarVersion} size={26} />
                 <span>{user?.name?.split(' ')[0] || 'Portal'}</span>
               </Link>
               <button

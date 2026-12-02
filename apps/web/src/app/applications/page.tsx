@@ -10,6 +10,7 @@ import {
   DashboardNavGroup,
 } from '../../components/dashboard/DashboardLayout';
 import { DashboardStatCard } from '../../components/dashboard/DashboardStatCard';
+import { PendingApprovalNotice } from '../../components/PendingApprovalNotice';
 import { DashboardDataTable } from '../../components/dashboard/DashboardDataTable';
 import { DashboardModal } from '../../components/dashboard/DashboardModal';
 import {
@@ -37,13 +38,16 @@ export default function JobSeekerDashboardPage() {
   // Resume Edit Modal
   const [isResumeModalOpen, setIsResumeModalOpen] = useState(false);
   const [headline, setHeadline] = useState('');
-  const [yearsExp, setYearsExp] = useState(3);
+  const [yearsExp, setYearsExp] = useState(0);
   const [skillsInput, setSkillsInput] = useState('');
   const [portfolioUrl, setPortfolioUrl] = useState('');
+  const [resumeUrl, setResumeUrl] = useState('');
   const [successBanner, setSuccessBanner] = useState<string | null>(null);
 
   const jobSeekerRole = user?.roles?.find((r) => r.name === RoleType.JOB_SEEKER);
   const isApproved = jobSeekerRole?.approvalStatus === ApprovalStatus.APPROVED;
+  // Until an administrator approves the account, the portal is replaced by a waiting screen
+  const hasPortalAccess = isApproved || isRoleApproved(RoleType.SUPER_ADMIN);
 
   const loadJobSeekerData = useCallback(async () => {
     setDataLoading(true);
@@ -57,9 +61,10 @@ export default function JobSeekerDashboardPage() {
       if (ovData.resumeProfile) {
         setResumeProfile(ovData.resumeProfile);
         setHeadline(ovData.resumeProfile.headline || '');
-        setYearsExp(ovData.resumeProfile.yearsOfExperience || 3);
+        setYearsExp(ovData.resumeProfile.yearsOfExperience ?? 0);
         setSkillsInput(ovData.resumeProfile.skills.join(', '));
         setPortfolioUrl(ovData.resumeProfile.portfolioUrl || '');
+        setResumeUrl(ovData.resumeProfile.resumeFileUrl || '');
       }
     } catch (err) {
       console.error('Failed to load job seeker data:', err);
@@ -75,10 +80,14 @@ export default function JobSeekerDashboardPage() {
       } else if (!canAccess) {
         router.replace(getRoleLandingUrl(user));
       } else {
-        loadJobSeekerData();
+        if (hasPortalAccess) loadJobSeekerData();
       }
     }
-  }, [loading, isAuthenticated, canAccess, user, router, getRoleLandingUrl, loadJobSeekerData]);
+  }, [loading, isAuthenticated, canAccess, user, router, getRoleLandingUrl, loadJobSeekerData, hasPortalAccess]);
+
+  if (!loading && isAuthenticated && canAccess && !hasPortalAccess) {
+    return <PendingApprovalNotice accountLabel="Job Seeker" status={jobSeekerRole?.approvalStatus} />;
+  }
 
   if (loading || dataLoading) {
     return (
@@ -104,6 +113,11 @@ export default function JobSeekerDashboardPage() {
   // Handlers
   const handleUpdateResume = async (e: React.FormEvent) => {
     e.preventDefault();
+    const badLink = [resumeUrl, portfolioUrl].find((url) => url.trim() && !/^https:\/\//i.test(url.trim()));
+    if (badLink) {
+      alert('Links must start with https://');
+      return;
+    }
     try {
       const skills = skillsInput
         .split(',')
@@ -113,8 +127,9 @@ export default function JobSeekerDashboardPage() {
         headline,
         yearsOfExperience: yearsExp,
         skills,
-        portfolioUrl,
-        resumeFilename: 'Updated_Resume_2026.pdf',
+        portfolioUrl: portfolioUrl.trim(),
+        resumeFileUrl: resumeUrl.trim(),
+        resumeFilename: resumeUrl.trim() ? 'Resume link' : '',
       });
       setResumeProfile(updated);
       setIsResumeModalOpen(false);
@@ -274,12 +289,18 @@ export default function JobSeekerDashboardPage() {
                   Candidate Credential Snapshot
                 </span>
                 <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#001533', margin: '0.2rem 0' }}>
-                  {resumeProfile.headline || 'Field Operations Candidate'}
+                  {resumeProfile.headline || 'Add a headline to your profile'}
                 </h3>
                 <div style={{ fontSize: '0.85rem', color: '#64748b' }}>
-                  Experience: <strong>{resumeProfile.yearsOfExperience || 3} Years</strong> • File:{' '}
+                  Experience:{' '}
+                  <strong>
+                    {resumeProfile.yearsOfExperience !== undefined
+                      ? `${resumeProfile.yearsOfExperience} Years`
+                      : 'Not added'}
+                  </strong>{' '}
+                  • File:{' '}
                   <span style={{ fontFamily: 'monospace', color: '#00337e' }}>
-                    {resumeProfile.resumeFilename || 'Resume.pdf'}
+                    {resumeProfile.resumeFilename || 'No resume yet'}
                   </span>
                 </div>
               </div>
@@ -435,11 +456,19 @@ export default function JobSeekerDashboardPage() {
                 Current File on Record
               </div>
               <div style={{ fontWeight: 700, margin: '0.25rem 0', fontFamily: 'monospace' }}>
-                {resumeProfile.resumeFilename || 'Candidate_Resume_2026.pdf'}
+                {resumeProfile.resumeFileUrl ? (
+                  <a href={resumeProfile.resumeFileUrl} target="_blank" rel="noopener noreferrer nofollow" style={{ color: '#00337e' }}>
+                    Open resume
+                  </a>
+                ) : (
+                  'No resume yet'
+                )}
               </div>
-              <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                Uploaded: {new Date(resumeProfile.uploadedAt || Date.now()).toLocaleDateString()}
-              </div>
+              {resumeProfile.uploadedAt && (
+                <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                  Last updated: {new Date(resumeProfile.uploadedAt).toLocaleDateString('en-IN')}
+                </div>
+              )}
             </div>
 
             <div style={{ padding: '1rem', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
@@ -448,7 +477,7 @@ export default function JobSeekerDashboardPage() {
               </div>
               <div style={{ fontWeight: 600, margin: '0.25rem 0', fontSize: '0.85rem' }}>
                 {resumeProfile.portfolioUrl ? (
-                  <a href={resumeProfile.portfolioUrl} target="_blank" rel="noreferrer" style={{ color: '#00337e' }}>
+                  <a href={resumeProfile.portfolioUrl} target="_blank" rel="noopener noreferrer nofollow" style={{ color: '#00337e' }}>
                     {resumeProfile.portfolioUrl}
                   </a>
                 ) : (
@@ -508,6 +537,22 @@ export default function JobSeekerDashboardPage() {
                   style={{ width: '100%', padding: '0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1' }}
                 />
               </div>
+            </div>
+
+            <div style={{ marginBottom: '1rem' }}>
+              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>
+                Resume Link (Google Drive, Dropbox, etc.)
+              </label>
+              <input
+                type="url"
+                value={resumeUrl}
+                onChange={(e) => setResumeUrl(e.target.value)}
+                placeholder="https://drive.google.com/..."
+                style={{ width: '100%', padding: '0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+              />
+              <span style={{ display: 'block', fontSize: '0.75rem', color: '#64748b', marginTop: '0.3rem' }}>
+                Make sure the link can be opened by anyone with it, so our HR team can view your resume.
+              </span>
             </div>
 
             <div style={{ marginBottom: '1.5rem' }}>

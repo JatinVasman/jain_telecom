@@ -27,17 +27,9 @@ const nextConfig = {
     return [{ source: '/:path*', headers: securityHeaders }];
   },
 
-  // Areas that are not finished yet. Temporary, so browsers pick the pages up once they are enabled.
+  // The rental checkout is not finished yet. Temporary, so browsers pick it up once it is enabled.
   async redirects() {
-    return [
-      { source: '/rent/:path*', destination: '/contact', permanent: false },
-      ...['/owner', '/partner', '/technician', '/applications', '/freelancer'].map((path) => ({
-        source: `${path}/:path*`,
-        destination: '/account/profile',
-        permanent: false,
-      })),
-      { source: '/account', destination: '/account/profile', permanent: false },
-    ];
+    return [{ source: '/rent/:path*', destination: '/contact', permanent: false }];
   },
 
   async rewrites() {

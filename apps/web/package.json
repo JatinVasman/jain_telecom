@@ -2,7 +2,7 @@
   "name": "@rental-platform/web",
   "version": "0.1.0",
   "private": true,
-  "description": "Jain Solutions — One stop for all your needs",
+  "description": "Jain Telecom — One stop for all your needs",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

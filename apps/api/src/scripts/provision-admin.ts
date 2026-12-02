@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Administrator Provisioning Script — Jain Solutions Rental Marketplace
+ * Administrator Provisioning Script — Jain Telecom Rental Marketplace
  *
  * Usage:
  *   npx ts-node src/scripts/provision-admin.ts <email> <password> <name> [ROLE] [phone]
@@ -32,7 +32,7 @@ async function main() {
   const phone = args[4] || process.env.ADMIN_PHONE;
 
   console.log(`\n======================================================`);
-  console.log(` JAIN SOLUTIONS — SECURE ADMIN PROVISIONING UTILITY   `);
+  console.log(` JAIN TELECOM — SECURE ADMIN PROVISIONING UTILITY   `);
   console.log(`======================================================\n`);
   console.log(`Target Email : ${email}`);
   console.log(`Target Name  : ${name}`);

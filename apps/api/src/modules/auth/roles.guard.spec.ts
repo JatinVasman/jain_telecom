@@ -92,7 +92,7 @@ describe('RolesGuard (RBAC Authorization)', () => {
 
     const context = createMockContext({
       id: 'super-admin-1',
-      email: 'superadmin@jainsolutions.local',
+      email: 'superadmin@jaintelecom.local',
       roles: [
         {
           id: 'r-super',

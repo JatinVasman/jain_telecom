@@ -1,8 +1,8 @@
 import {
+  IsOptional,
   IsEmail,
   IsEnum,
   IsNotEmpty,
-  IsOptional,
   IsString,
   MinLength,
   MaxLength,
@@ -12,6 +12,10 @@ import {
 } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { RoleType } from '@rental-platform/types';
+import { IsIndianMobile } from '../../../common/validation/indian-mobile';
+import { AVATAR_MAX_DATA_URL_LENGTH } from '@rental-platform/types';
+import { AVATAR_DATA_URL_PATTERN } from '../avatar';
+import { AVATAR_SIZE_MESSAGE, AVATAR_TYPE_MESSAGE } from './avatar.dto';
 
 // Only public roles are allowed at registration. Administrative roles are explicitly forbidden.
 export const ALLOWED_REGISTRATION_ROLES = [
@@ -47,16 +51,22 @@ export class RegisterDto {
   @IsNotEmpty({ message: 'Password confirmation is required' })
   confirmPassword!: string;
 
-  @IsOptional()
-  @IsString()
-  @MaxLength(20)
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
-  phone?: string;
+  // Indian mobile number, stored as +91 and 10 digits
+  @IsNotEmpty({ message: 'Mobile number is required' })
+  @IsIndianMobile()
+  phone!: string;
 
   @IsEnum(ALLOWED_REGISTRATION_ROLES, {
     message: 'Role must be one of: CUSTOMER, PRODUCT_OWNER, PARTNER, FREELANCER, JOB_SEEKER. Administrative roles cannot be registered publicly.',
   })
   role!: RegistrationRole;
+
+  // Optional profile picture as a data URL; the browser resizes it before upload
+  @IsOptional()
+  @IsString({ message: AVATAR_TYPE_MESSAGE })
+  @MaxLength(AVATAR_MAX_DATA_URL_LENGTH, { message: AVATAR_SIZE_MESSAGE })
+  @Matches(AVATAR_DATA_URL_PATTERN, { message: AVATAR_TYPE_MESSAGE })
+  avatar?: string;
 
   @IsBoolean({ message: 'Terms of service acknowledgement must be a boolean' })
   @Equals(true, { message: 'You must accept the terms of service and privacy policy to register' })
