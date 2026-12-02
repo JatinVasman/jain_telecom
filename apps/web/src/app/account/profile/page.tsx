@@ -75,8 +75,12 @@ export default function AccountProfilePage() {
             savedVersion={user.avatarVersion}
             onChange={changeAvatar}
             disabled={savingAvatar}
-            hint={savingAvatar ? 'Saving…' : 'JPEG, PNG or WebP; we crop it to a square.'}
           />
+          {savingAvatar && (
+            <p role="status" style={{ margin: '0.5rem 0 0', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+              Saving…
+            </p>
+          )}
           {avatarMessage && (
             <p
               role={avatarMessage.ok ? 'status' : 'alert'}
